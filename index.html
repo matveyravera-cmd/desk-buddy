@@ -21,46 +21,50 @@
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       touch-action: none;
       user-select: none;
+      -webkit-user-select: none;
     }
     #eyes {
-      border-radius: 28px;
+      border-radius: 32px;
       background: #000;
     }
     .controls {
       position: fixed;
-      bottom: 40px;
+      bottom: 36px;
       left: 0;
       right: 0;
       display: flex;
       justify-content: center;
-      gap: 10px;
-      padding: 0 16px;
+      gap: 8px;
+      padding: 0 14px;
       z-index: 10;
       flex-wrap: wrap;
     }
     .btn {
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12);
-      color: #aaa;
-      padding: 10px 14px;
-      border-radius: 20px;
-      font-size: 13px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #999;
+      padding: 9px 13px;
+      border-radius: 18px;
+      font-size: 12.5px;
+      transition: all 0.2s;
     }
     .btn.active {
-      background: rgba(79, 195, 247, 0.25);
+      background: rgba(79, 195, 247, 0.22);
       border-color: #4FC3F7;
       color: #4FC3F7;
     }
     .mood-label {
       position: fixed;
-      top: 50px;
+      top: 48px;
       left: 0;
       right: 0;
       text-align: center;
-      color: #444;
-      font-size: 13px;
-      letter-spacing: 1px;
+      color: #333;
+      font-size: 12px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
+      opacity: 0.6;
+      transition: opacity 0.4s;
     }
   </style>
 </head>
@@ -72,6 +76,7 @@
     <button class="btn" data-mood="happy">Happy</button>
     <button class="btn" data-mood="sleepy">Sleepy</button>
     <button class="btn" data-mood="surprised">Surprised</button>
+    <button class="btn" data-mood="love">Love</button>
   </div>
 
   <script>
@@ -80,31 +85,49 @@
     const moodLabel = document.getElementById('moodLabel');
 
     function resize() {
-      const maxW = Math.min(window.innerWidth * 0.9, 420);
+      const maxW = Math.min(window.innerWidth * 0.92, 440);
       canvas.width = maxW;
-      canvas.height = maxW * 0.55;
+      canvas.height = maxW * 0.58;
     }
     resize();
     window.addEventListener('resize', resize);
 
+    // ===== State =====
     let mood = 'normal';
     let eyeOpen = 1;
     let targetOpen = 1;
     let eyeOffsetX = 0;
     let targetOffsetX = 0;
+    let eyeOffsetY = 0;
+    let targetOffsetY = 0;
     let eyeScaleY = 1;
     let targetScaleY = 1;
+    let eyeScaleX = 1;
+    let targetScaleX = 1;
+    let pupilScale = 1;
+    let targetPupilScale = 1;
     let isBlinking = false;
     let blinkProgress = 0;
     let lastBlink = 0;
-    let nextBlink = 2000;
+    let nextBlink = 1800 + Math.random() * 2000;
     let lastLook = 0;
-    let nextLook = 3000;
+    let nextLook = 2500 + Math.random() * 2000;
     let sleepTimer = 0;
     let isSleeping = false;
+    let time = 0;
+    let breath = 0;
+
+    // Colors per mood
+    const colors = {
+      normal:    '#4FC3F7',
+      happy:     '#81C784',
+      sleepy:    '#90A4AE',
+      surprised: '#FFB74D',
+      love:      '#F48FB1'
+    };
 
     function drawRoundedRect(x, y, w, h, r) {
-      if (h < 2) return;
+      if (h < 1.5 || w < 1.5) return;
       r = Math.min(r, h / 2, w / 2);
       ctx.beginPath();
       ctx.moveTo(x + r, y);
@@ -116,25 +139,92 @@
       ctx.fill();
     }
 
+    function drawEye(cx, cy, w, h, open, lookX, lookY) {
+      const actualH = Math.max(2, h * open);
+      const r = Math.min(w * 0.28, actualH / 2);
+
+      // Outer eye (glow)
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = colors[mood];
+      drawRoundedRect(cx - w/2 - 4, cy - actualH/2 - 4, w + 8, actualH + 8, r + 4);
+      ctx.globalAlpha = 1;
+
+      // Main eye shape
+      ctx.fillStyle = colors[mood];
+      drawRoundedRect(cx - w/2, cy - actualH/2, w, actualH, r);
+
+      // Pupil (only when reasonably open)
+      if (open > 0.35) {
+        const pupilW = w * 0.38 * pupilScale;
+        const pupilH = actualH * 0.55 * pupilScale;
+        const px = cx + lookX * (w * 0.18);
+        const py = cy + lookY * (actualH * 0.15);
+
+        ctx.fillStyle = '#0a0a0a';
+        drawRoundedRect(px - pupilW/2, py - pupilH/2, pupilW, pupilH, Math.min(pupilW, pupilH) / 2);
+
+        // Highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        const hl = Math.min(pupilW, pupilH) * 0.28;
+        ctx.beginPath();
+        ctx.arc(px - pupilW * 0.18, py - pupilH * 0.22, hl, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Small secondary highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.beginPath();
+        ctx.arc(px + pupilW * 0.15, py + pupilH * 0.18, hl * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const w = canvas.width * 0.21;
-      const baseH = canvas.height * 0.52 * eyeScaleY;
-      const h = Math.max(3, baseH * eyeOpen);
-      const r = Math.min(w * 0.25, h / 2);
-      const gap = canvas.width * 0.13;
-      const total = w * 2 + gap;
-      const startX = (canvas.width - total) / 2;
-      const y = (canvas.height - h) / 2;
 
-      let color = '#4FC3F7';
-      if (mood === 'happy') color = '#81C784';
-      if (mood === 'sleepy') color = '#90A4AE';
-      if (mood === 'surprised') color = '#FFB74D';
+      const baseW = canvas.width * 0.195 * eyeScaleX;
+      const baseH = canvas.height * 0.48 * eyeScaleY;
+      const gap = canvas.width * 0.115;
+      const total = baseW * 2 + gap;
+      const startX = (canvas.width - total) / 2 + baseW / 2;
+      const centerY = canvas.height / 2 + eyeOffsetY + Math.sin(breath) * 1.8;
 
-      ctx.fillStyle = color;
-      drawRoundedRect(startX + eyeOffsetX, y, w, h, r);
-      drawRoundedRect(startX + w + gap + eyeOffsetX, y, w, h, r);
+      // Left eye
+      drawEye(
+        startX + eyeOffsetX,
+        centerY,
+        baseW,
+        baseH,
+        eyeOpen,
+        eyeOffsetX * 0.4,
+        eyeOffsetY * 0.3
+      );
+
+      // Right eye
+      drawEye(
+        startX + baseW + gap + eyeOffsetX,
+        centerY,
+        baseW,
+        baseH,
+        eyeOpen,
+        eyeOffsetX * 0.4,
+        eyeOffsetY * 0.3
+      );
+
+      // Love hearts (tiny)
+      if (mood === 'love' && eyeOpen > 0.7) {
+        ctx.fillStyle = '#F48FB1';
+        ctx.globalAlpha = 0.7 + Math.sin(time * 0.008) * 0.3;
+        const hx = canvas.width / 2;
+        const hy = canvas.height * 0.82;
+        ctx.beginPath();
+        ctx.arc(hx - 7, hy, 5, 0, Math.PI * 2);
+        ctx.arc(hx + 7, hy, 5, 0, Math.PI * 2);
+        ctx.moveTo(hx - 12, hy + 2);
+        ctx.lineTo(hx, hy + 14);
+        ctx.lineTo(hx + 12, hy + 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
     }
 
     function setMood(newMood) {
@@ -142,76 +232,121 @@
       isSleeping = false;
       sleepTimer = 0;
       moodLabel.textContent = newMood.toUpperCase();
+      moodLabel.style.opacity = '0.85';
+      setTimeout(() => moodLabel.style.opacity = '0.5', 900);
 
       document.querySelectorAll('.btn').forEach(b => {
         b.classList.toggle('active', b.dataset.mood === newMood);
       });
 
+      // Reset targets based on mood
       if (newMood === 'happy') {
-        targetScaleY = 0.85;
+        targetScaleY = 0.78;
+        targetScaleX = 1.05;
         targetOpen = 1;
+        targetPupilScale = 0.9;
       } else if (newMood === 'sleepy') {
-        targetScaleY = 0.55;
-        targetOpen = 0.7;
+        targetScaleY = 0.48;
+        targetScaleX = 1.1;
+        targetOpen = 0.65;
+        targetPupilScale = 1.15;
       } else if (newMood === 'surprised') {
-        targetScaleY = 1.15;
+        targetScaleY = 1.22;
+        targetScaleX = 1.08;
         targetOpen = 1;
-        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.08;
-      } else {
+        targetPupilScale = 0.7;
+        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.06;
+        targetOffsetY = -canvas.height * 0.03;
+      } else if (newMood === 'love') {
+        targetScaleY = 0.9;
+        targetScaleX = 1.0;
+        targetOpen = 1;
+        targetPupilScale = 1.1;
+      } else { // normal
         targetScaleY = 1;
+        targetScaleX = 1;
         targetOpen = 1;
+        targetPupilScale = 1;
       }
     }
 
-    function update(time) {
-      eyeOpen += (targetOpen - eyeOpen) * 0.12;
-      eyeScaleY += (targetScaleY - eyeScaleY) * 0.1;
-      eyeOffsetX += (targetOffsetX - eyeOffsetX) * 0.09;
+    function update(now) {
+      time = now;
+      breath += 0.035;
 
-      if (!isSleeping && !isBlinking && time - lastBlink > nextBlink) {
+      // Smooth transitions
+      eyeOpen += (targetOpen - eyeOpen) * 0.14;
+      eyeScaleY += (targetScaleY - eyeScaleY) * 0.1;
+      eyeScaleX += (targetScaleX - eyeScaleX) * 0.1;
+      pupilScale += (targetPupilScale - pupilScale) * 0.12;
+      eyeOffsetX += (targetOffsetX - eyeOffsetX) * 0.1;
+      eyeOffsetY += (targetOffsetY - eyeOffsetY) * 0.1;
+
+      // Blinking
+      if (!isSleeping && !isBlinking && now - lastBlink > nextBlink) {
         isBlinking = true;
         blinkProgress = 0;
-        lastBlink = time;
+        lastBlink = now;
       }
 
       if (isBlinking) {
-        blinkProgress += 0.13;
+        blinkProgress += 0.11;
         if (blinkProgress < 1) {
+          // Smooth close → open
           const t = Math.sin(blinkProgress * Math.PI);
-          eyeOpen = targetOpen * (1 - t * 0.92);
+          eyeOpen = targetOpen * (1 - t * 0.95);
         } else {
           isBlinking = false;
           eyeOpen = targetOpen;
-          nextBlink = 1600 + Math.random() * 3500;
+          nextBlink = 1400 + Math.random() * 3800;
         }
       }
 
-      if (!isSleeping && mood !== 'surprised' && time - lastLook > nextLook) {
-        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.11;
-        lastLook = time;
-        nextLook = 2200 + Math.random() * 4500;
+      // Random look around
+      if (!isSleeping && mood !== 'surprised' && now - lastLook > nextLook) {
+        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.1;
+        targetOffsetY = (Math.random() - 0.5) * canvas.height * 0.04;
+        lastLook = now;
+        nextLook = 2000 + Math.random() * 4200;
       }
 
+      // Auto sleep
       sleepTimer += 16;
-      if (sleepTimer > 50000 && !isSleeping && mood !== 'sleepy') {
+      if (sleepTimer > 55000 && !isSleeping && mood !== 'sleepy') {
         isSleeping = true;
         setMood('sleepy');
       }
-
-      if (isSleeping) targetOpen = 0.15;
+      if (isSleeping) {
+        targetOpen = 0.18;
+        targetOffsetY = canvas.height * 0.02;
+      }
 
       draw();
       requestAnimationFrame(update);
     }
 
+    // Controls
     document.querySelectorAll('.btn').forEach(btn => {
       btn.addEventListener('click', () => setMood(btn.dataset.mood));
     });
 
-    const moods = ['normal', 'happy', 'sleepy', 'surprised'];
+    const moods = ['normal', 'happy', 'sleepy', 'surprised', 'love'];
     canvas.addEventListener('click', () => {
       const next = moods[(moods.indexOf(mood) + 1) % moods.length];
       setMood(next);
+    });
+
+    // Shake → Surprised
+    let lastAcc = {x:0, y:0, z:0};
+    window.addEventListener('devicemotion', e => {
+      const a = e.accelerationIncludingGravity;
+      if (!a) return;
+      const force = Math.abs(a.x - lastAcc.x) + Math.abs(a.y - lastAcc.y) + Math.abs(a.z - lastAcc.z);
+      if (force > 22) {
+        setMood('surprised');
+        sleepTimer = 0;
+      }
+      lastAcc = {x: a.x, y: a.y, z: a.z};
     });
 
     setMood('normal');
