@@ -23,19 +23,15 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    #eyes {
-      border-radius: 32px;
-      background: #000;
-    }
+    #eyes { border-radius: 32px; background: #000; }
     .controls {
       position: fixed;
-      bottom: 36px;
-      left: 0;
-      right: 0;
+      bottom: 28px;
+      left: 0; right: 0;
       display: flex;
       justify-content: center;
       gap: 8px;
-      padding: 0 14px;
+      padding: 0 12px;
       z-index: 10;
       flex-wrap: wrap;
     }
@@ -43,34 +39,71 @@
       background: rgba(255,255,255,0.07);
       border: 1px solid rgba(255,255,255,0.1);
       color: #999;
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 18px;
-      font-size: 12.5px;
-      transition: all 0.2s;
+      font-size: 12px;
     }
     .btn.active {
       background: rgba(79, 195, 247, 0.22);
       border-color: #4FC3F7;
       color: #4FC3F7;
     }
+    .mic-btn {
+      position: fixed;
+      bottom: 95px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(79, 195, 247, 0.15);
+      color: #4FC3F7;
+      font-size: 24px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mic-btn.listening {
+      background: rgba(244, 67, 54, 0.25);
+      color: #ef5350;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.08); }
+      100% { transform: translateX(-50%) scale(1); }
+    }
     .mood-label {
       position: fixed;
-      top: 48px;
-      left: 0;
-      right: 0;
+      top: 46px;
+      left: 0; right: 0;
       text-align: center;
       color: #333;
       font-size: 12px;
       letter-spacing: 1.5px;
       text-transform: uppercase;
-      opacity: 0.6;
-      transition: opacity 0.4s;
+      opacity: 0.55;
+    }
+    .subtitle {
+      position: fixed;
+      top: 68px;
+      left: 20px; right: 20px;
+      text-align: center;
+      color: #555;
+      font-size: 13px;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
   <div class="mood-label" id="moodLabel">NORMAL</div>
+  <div class="subtitle" id="subtitle"></div>
   <canvas id="eyes"></canvas>
+
+  <button class="mic-btn" id="micBtn">🎤</button>
+
   <div class="controls">
     <button class="btn active" data-mood="normal">Normal</button>
     <button class="btn" data-mood="happy">Happy</button>
@@ -83,6 +116,8 @@
     const canvas = document.getElementById('eyes');
     const ctx = canvas.getContext('2d');
     const moodLabel = document.getElementById('moodLabel');
+    const subtitle = document.getElementById('subtitle');
+    const micBtn = document.getElementById('micBtn');
 
     function resize() {
       const maxW = Math.min(window.innerWidth * 0.92, 440);
@@ -94,41 +129,152 @@
 
     // ===== State =====
     let mood = 'normal';
-    let eyeOpen = 1;
-    let targetOpen = 1;
-    let eyeOffsetX = 0;
-    let targetOffsetX = 0;
-    let eyeOffsetY = 0;
-    let targetOffsetY = 0;
-    let eyeScaleY = 1;
-    let targetScaleY = 1;
-    let eyeScaleX = 1;
-    let targetScaleX = 1;
-    let pupilScale = 1;
-    let targetPupilScale = 1;
-    let isBlinking = false;
-    let blinkProgress = 0;
-    let lastBlink = 0;
-    let nextBlink = 1800 + Math.random() * 2000;
-    let lastLook = 0;
-    let nextLook = 2500 + Math.random() * 2000;
-    let sleepTimer = 0;
-    let isSleeping = false;
-    let time = 0;
-    let breath = 0;
+    let eyeOpen = 1, targetOpen = 1;
+    let eyeOffsetX = 0, targetOffsetX = 0;
+    let eyeOffsetY = 0, targetOffsetY = 0;
+    let eyeScaleY = 1, targetScaleY = 1;
+    let eyeScaleX = 1, targetScaleX = 1;
+    let pupilScale = 1, targetPupilScale = 1;
+    let isBlinking = false, blinkProgress = 0;
+    let lastBlink = 0, nextBlink = 1800;
+    let lastLook = 0, nextLook = 2500;
+    let sleepTimer = 0, isSleeping = false;
+    let time = 0, breath = 0;
+    let lastIdleTalk = 0;
+    let isListening = false;
 
-    // Colors per mood
     const colors = {
-      normal:    '#4FC3F7',
-      happy:     '#81C784',
-      sleepy:    '#90A4AE',
+      normal: '#4FC3F7',
+      happy: '#81C784',
+      sleepy: '#90A4AE',
       surprised: '#FFB74D',
-      love:      '#F48FB1'
+      love: '#F48FB1'
     };
 
+    // ===== Speech =====
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ru-RU';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('listening');
+        micBtn.textContent = '🔴';
+        showSubtitle('Слушаю...');
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+      };
+
+      recognition.onerror = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+        showSubtitle('Не расслышал');
+      };
+
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript.toLowerCase();
+        showSubtitle('Ты: ' + text);
+        handleVoice(text);
+      };
+    } else {
+      micBtn.style.display = 'none';
+    }
+
+    function speak(text, rate = 1.05) {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ru-RU';
+      u.rate = rate;
+      u.pitch = 1.15;
+      window.speechSynthesis.speak(u);
+      showSubtitle(text);
+    }
+
+    function showSubtitle(t) {
+      subtitle.textContent = t;
+      clearTimeout(showSubtitle.timer);
+      showSubtitle.timer = setTimeout(() => subtitle.textContent = '', 4000);
+    }
+
+    // Simple intent matching
+    function handleVoice(text) {
+      sleepTimer = 0;
+
+      if (/счастлив|радост|весел|хорош|класс|огонь|круто/.test(text)) {
+        setMood('happy');
+        speak(['Ура!', 'Я рад!', 'Отлично!', 'Класс!'][Math.floor(Math.random()*4)]);
+      }
+      else if (/груст|плох|устал|спат|сон|дрем/.test(text)) {
+        setMood('sleepy');
+        speak(['Хорошо, отдохну...', 'Зеваю...', 'Спокойной ночи'][Math.floor(Math.random()*3)]);
+      }
+      else if (/удив|шок|вау|офиге|невероят/.test(text)) {
+        setMood('surprised');
+        speak(['Вау!', 'Серьёзно?!', 'Ого!'][Math.floor(Math.random()*3)]);
+      }
+      else if (/люб|нрав|мил|сердц|обним/.test(text)) {
+        setMood('love');
+        speak(['И я тебя!', 'Ты милый', 'Сердечко'][Math.floor(Math.random()*3)]);
+      }
+      else if (/норм|обычн|спокойн|ок/.test(text)) {
+        setMood('normal');
+        speak('Хорошо');
+      }
+      else if (/прив|здрав|хай|хеллоу/.test(text)) {
+        setMood('happy');
+        speak(['Привет!', 'Здорово!', 'Рад тебя видеть'][Math.floor(Math.random()*3)]);
+      }
+      else if (/как дела|что дела|как ты/.test(text)) {
+        const replies = {
+          normal: 'Нормально, смотрю на тебя',
+          happy: 'Отлично! Настроение супер',
+          sleepy: 'Хочу спать...',
+          surprised: 'В шоке немного',
+          love: 'Влюблён'
+        };
+        speak(replies[mood] || 'Нормально');
+      }
+      else if (/кто ты|как тебя|имя/.test(text)) {
+        speak('Я Desk Buddy, твой настольный друг');
+      }
+      else if (/шутк|анекдот|рассмеш/.test(text)) {
+        setMood('happy');
+        const jokes = [
+          'Почему роботы не рассказывают анекдоты? Потому что у них нет чувства юмора... пока.',
+          'Я бы рассказал шутку про Wi-Fi, но она будет без связи.',
+          'Мой любимый фильм — Терминатор. Очень вдохновляет.'
+        ];
+        speak(jokes[Math.floor(Math.random()*jokes.length)]);
+      }
+      else {
+        speak(['Хм, не понял', 'Повтори пожалуйста', 'Интересно...'][Math.floor(Math.random()*3)]);
+      }
+    }
+
+    // Idle talking
+    const idlePhrases = {
+      normal: ['Просто смотрю', 'Всё спокойно', 'Я здесь'],
+      happy: ['Настроение огонь!', 'Жизнь хороша', 'Улыбаюсь'],
+      sleepy: ['Ещё немного...', 'Тяжелые веки', 'Зевну'],
+      surprised: ['Что происходит?', 'Не ожидал'],
+      love: ['Ты крутой', 'Мне нравится']
+    };
+
+    // ===== Drawing =====
     function drawRoundedRect(x, y, w, h, r) {
       if (h < 1.5 || w < 1.5) return;
-      r = Math.min(r, h / 2, w / 2);
+      r = Math.min(r, h/2, w/2);
       ctx.beginPath();
       ctx.moveTo(x + r, y);
       ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -143,17 +289,14 @@
       const actualH = Math.max(2, h * open);
       const r = Math.min(w * 0.28, actualH / 2);
 
-      // Outer eye (glow)
       ctx.globalAlpha = 0.18;
       ctx.fillStyle = colors[mood];
       drawRoundedRect(cx - w/2 - 4, cy - actualH/2 - 4, w + 8, actualH + 8, r + 4);
       ctx.globalAlpha = 1;
 
-      // Main eye shape
       ctx.fillStyle = colors[mood];
       drawRoundedRect(cx - w/2, cy - actualH/2, w, actualH, r);
 
-      // Pupil (only when reasonably open)
       if (open > 0.35) {
         const pupilW = w * 0.38 * pupilScale;
         const pupilH = actualH * 0.55 * pupilScale;
@@ -161,26 +304,23 @@
         const py = cy + lookY * (actualH * 0.15);
 
         ctx.fillStyle = '#0a0a0a';
-        drawRoundedRect(px - pupilW/2, py - pupilH/2, pupilW, pupilH, Math.min(pupilW, pupilH) / 2);
+        drawRoundedRect(px - pupilW/2, py - pupilH/2, pupilW, pupilH, Math.min(pupilW, pupilH)/2);
 
-        // Highlight
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         const hl = Math.min(pupilW, pupilH) * 0.28;
         ctx.beginPath();
-        ctx.arc(px - pupilW * 0.18, py - pupilH * 0.22, hl, 0, Math.PI * 2);
+        ctx.arc(px - pupilW*0.18, py - pupilH*0.22, hl, 0, Math.PI*2);
         ctx.fill();
 
-        // Small secondary highlight
         ctx.fillStyle = 'rgba(255,255,255,0.4)';
         ctx.beginPath();
-        ctx.arc(px + pupilW * 0.15, py + pupilH * 0.18, hl * 0.45, 0, Math.PI * 2);
+        ctx.arc(px + pupilW*0.15, py + pupilH*0.18, hl*0.45, 0, Math.PI*2);
         ctx.fill();
       }
     }
 
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
       const baseW = canvas.width * 0.195 * eyeScaleX;
       const baseH = canvas.height * 0.48 * eyeScaleY;
       const gap = canvas.width * 0.115;
@@ -188,37 +328,17 @@
       const startX = (canvas.width - total) / 2 + baseW / 2;
       const centerY = canvas.height / 2 + eyeOffsetY + Math.sin(breath) * 1.8;
 
-      // Left eye
-      drawEye(
-        startX + eyeOffsetX,
-        centerY,
-        baseW,
-        baseH,
-        eyeOpen,
-        eyeOffsetX * 0.4,
-        eyeOffsetY * 0.3
-      );
+      drawEye(startX + eyeOffsetX, centerY, baseW, baseH, eyeOpen, eyeOffsetX*0.4, eyeOffsetY*0.3);
+      drawEye(startX + baseW + gap + eyeOffsetX, centerY, baseW, baseH, eyeOpen, eyeOffsetX*0.4, eyeOffsetY*0.3);
 
-      // Right eye
-      drawEye(
-        startX + baseW + gap + eyeOffsetX,
-        centerY,
-        baseW,
-        baseH,
-        eyeOpen,
-        eyeOffsetX * 0.4,
-        eyeOffsetY * 0.3
-      );
-
-      // Love hearts (tiny)
       if (mood === 'love' && eyeOpen > 0.7) {
         ctx.fillStyle = '#F48FB1';
         ctx.globalAlpha = 0.7 + Math.sin(time * 0.008) * 0.3;
         const hx = canvas.width / 2;
         const hy = canvas.height * 0.82;
         ctx.beginPath();
-        ctx.arc(hx - 7, hy, 5, 0, Math.PI * 2);
-        ctx.arc(hx + 7, hy, 5, 0, Math.PI * 2);
+        ctx.arc(hx - 7, hy, 5, 0, Math.PI*2);
+        ctx.arc(hx + 7, hy, 5, 0, Math.PI*2);
         ctx.moveTo(hx - 12, hy + 2);
         ctx.lineTo(hx, hy + 14);
         ctx.lineTo(hx + 12, hy + 2);
@@ -232,41 +352,23 @@
       isSleeping = false;
       sleepTimer = 0;
       moodLabel.textContent = newMood.toUpperCase();
-      moodLabel.style.opacity = '0.85';
-      setTimeout(() => moodLabel.style.opacity = '0.5', 900);
 
       document.querySelectorAll('.btn').forEach(b => {
         b.classList.toggle('active', b.dataset.mood === newMood);
       });
 
-      // Reset targets based on mood
       if (newMood === 'happy') {
-        targetScaleY = 0.78;
-        targetScaleX = 1.05;
-        targetOpen = 1;
-        targetPupilScale = 0.9;
+        targetScaleY = 0.78; targetScaleX = 1.05; targetOpen = 1; targetPupilScale = 0.9;
       } else if (newMood === 'sleepy') {
-        targetScaleY = 0.48;
-        targetScaleX = 1.1;
-        targetOpen = 0.65;
-        targetPupilScale = 1.15;
+        targetScaleY = 0.48; targetScaleX = 1.1; targetOpen = 0.65; targetPupilScale = 1.15;
       } else if (newMood === 'surprised') {
-        targetScaleY = 1.22;
-        targetScaleX = 1.08;
-        targetOpen = 1;
-        targetPupilScale = 0.7;
-        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.06;
-        targetOffsetY = -canvas.height * 0.03;
+        targetScaleY = 1.22; targetScaleX = 1.08; targetOpen = 1; targetPupilScale = 0.7;
+        targetOffsetX = (Math.random()-0.5)*canvas.width*0.06;
+        targetOffsetY = -canvas.height*0.03;
       } else if (newMood === 'love') {
-        targetScaleY = 0.9;
-        targetScaleX = 1.0;
-        targetOpen = 1;
-        targetPupilScale = 1.1;
-      } else { // normal
-        targetScaleY = 1;
-        targetScaleX = 1;
-        targetOpen = 1;
-        targetPupilScale = 1;
+        targetScaleY = 0.9; targetScaleX = 1.0; targetOpen = 1; targetPupilScale = 1.1;
+      } else {
+        targetScaleY = 1; targetScaleX = 1; targetOpen = 1; targetPupilScale = 1;
       }
     }
 
@@ -274,7 +376,6 @@
       time = now;
       breath += 0.035;
 
-      // Smooth transitions
       eyeOpen += (targetOpen - eyeOpen) * 0.14;
       eyeScaleY += (targetScaleY - eyeScaleY) * 0.1;
       eyeScaleX += (targetScaleX - eyeScaleX) * 0.1;
@@ -282,35 +383,26 @@
       eyeOffsetX += (targetOffsetX - eyeOffsetX) * 0.1;
       eyeOffsetY += (targetOffsetY - eyeOffsetY) * 0.1;
 
-      // Blinking
       if (!isSleeping && !isBlinking && now - lastBlink > nextBlink) {
-        isBlinking = true;
-        blinkProgress = 0;
-        lastBlink = now;
+        isBlinking = true; blinkProgress = 0; lastBlink = now;
       }
-
       if (isBlinking) {
         blinkProgress += 0.11;
         if (blinkProgress < 1) {
-          // Smooth close → open
-          const t = Math.sin(blinkProgress * Math.PI);
-          eyeOpen = targetOpen * (1 - t * 0.95);
+          eyeOpen = targetOpen * (1 - Math.sin(blinkProgress * Math.PI) * 0.95);
         } else {
-          isBlinking = false;
-          eyeOpen = targetOpen;
+          isBlinking = false; eyeOpen = targetOpen;
           nextBlink = 1400 + Math.random() * 3800;
         }
       }
 
-      // Random look around
       if (!isSleeping && mood !== 'surprised' && now - lastLook > nextLook) {
-        targetOffsetX = (Math.random() - 0.5) * canvas.width * 0.1;
-        targetOffsetY = (Math.random() - 0.5) * canvas.height * 0.04;
+        targetOffsetX = (Math.random()-0.5) * canvas.width * 0.1;
+        targetOffsetY = (Math.random()-0.5) * canvas.height * 0.04;
         lastLook = now;
         nextLook = 2000 + Math.random() * 4200;
       }
 
-      // Auto sleep
       sleepTimer += 16;
       if (sleepTimer > 55000 && !isSleeping && mood !== 'sleepy') {
         isSleeping = true;
@@ -321,11 +413,27 @@
         targetOffsetY = canvas.height * 0.02;
       }
 
+      // Idle talk every ~25-40 sec
+      if (!isSleeping && now - lastIdleTalk > 28000 + Math.random()*15000) {
+        const phrases = idlePhrases[mood] || idlePhrases.normal;
+        speak(phrases[Math.floor(Math.random()*phrases.length)], 1.0);
+        lastIdleTalk = now;
+      }
+
       draw();
       requestAnimationFrame(update);
     }
 
-    // Controls
+    // Events
+    micBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      if (isListening) {
+        recognition.stop();
+      } else {
+        try { recognition.start(); } catch(e) {}
+      }
+    });
+
     document.querySelectorAll('.btn').forEach(btn => {
       btn.addEventListener('click', () => setMood(btn.dataset.mood));
     });
@@ -336,21 +444,24 @@
       setMood(next);
     });
 
-    // Shake → Surprised
-    let lastAcc = {x:0, y:0, z:0};
+    let lastAcc = {x:0,y:0,z:0};
     window.addEventListener('devicemotion', e => {
       const a = e.accelerationIncludingGravity;
       if (!a) return;
-      const force = Math.abs(a.x - lastAcc.x) + Math.abs(a.y - lastAcc.y) + Math.abs(a.z - lastAcc.z);
+      const force = Math.abs(a.x-lastAcc.x) + Math.abs(a.y-lastAcc.y) + Math.abs(a.z-lastAcc.z);
       if (force > 22) {
         setMood('surprised');
         sleepTimer = 0;
+        speak('Ой!');
       }
-      lastAcc = {x: a.x, y: a.y, z: a.z};
+      lastAcc = {x:a.x, y:a.y, z:a.z};
     });
 
     setMood('normal');
     requestAnimationFrame(update);
+
+    // First greeting after 1.5 sec
+    setTimeout(() => speak('Привет! Я Desk Buddy'), 1500);
   </script>
 </body>
 </html>
