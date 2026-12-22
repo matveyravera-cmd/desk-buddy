@@ -45,11 +45,11 @@ button{background:#222;color:#eee}
 <script>
 const $=id=>document.getElementById(id);
 let tasks=[],end=0,listening=false;
-try{tasks=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
+try{tasks=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){})
 function draw(){
   const ul=$('list');ul.innerHTML='';tasks.forEach((x,i)=>{
     const li=document.createElement('li');li.textContent=x;li.onclick=()=>{tasks.splice(i,1);draw()};ul.append(li)});
   try{localStorage.setItem('tasks',JSON.stringify(tasks))}catch(e){}}
 let emoTimer;
 function emo(e,ms=4000){clearTimeout(emoTimer);$('eyes').dataset.e=e;emoTimer=setTimeout(()=>{$('eyes').dataset.e=''},ms)}
-const words={happy:/улыб|радуй|молодец/,sad:/груст/,angry:/злись|злой/,wow:/удиви/,sleep:/спи|усни/,love:/люблю|любовь/};</script></body></html>
+const words={happy:/ulyb|raduy|molodec/,sad:/grust/,angry:/zliz|zloy/,wow:/udiv/,sleep:/spi|usni/,love:/lyubly|lyubov/};</script></body></html>
