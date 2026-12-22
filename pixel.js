@@ -7,7 +7,7 @@ function draw(){
   try{localStorage.setItem('tasks',JSON.stringify(tasks))}catch(e){}}
 let emoTimer;
 function emo(e,ms=4000){clearTimeout(emoTimer);$('eyes').dataset.e=e;emoTimer=setTimeout(()=>{$('eyes').dataset.e=''},ms)}
-const words={happy:/ulyb|raduy|molodec/,sad:/grust/,angry:/zliz|zloy/,wow:/udiv/,sleep:/spi|usni/,love:/lyubly|lyubov/};
+const words={happy:/ulyb|raduy|molodec/,sad:/grust/,angry:/zliz|zloy/,wow:/udiv/,sleep:/spi|usni/,love:/lyubly|lyubov/);
 function hear(t){
   const m=t.match(/пиксел[ьяю]?[\s,.!?]*(.*)/i);
   if(!m)return;
@@ -25,7 +25,7 @@ function run(text){
     const n=m?+m[1]:1,u=m&&m[2]||'мин';
     end=Date.now()+n*(u==='сек'?1:u==='час'?3600:60)*1000;
     return speak('Таймер запущен: '+n+' '+u);}
-  if(m=c.match(/^(?:\u0434обавь|добавить|запиши)\s+(.+)/)){tasks.push(m[1]);emo('happy');draw();return speak('Добавил: '+m[1])}
+  if(m=c.match(/^(добавь|добавить|запиши)\s+(.+)/)){tasks.push(m[1]);emo('happy');draw();return speak('Добавил: '+m[1])}
   if(c.includes('очисти')){tasks=[];draw();return speak('Список пуст')}
   if(c.includes('список')||c.includes('дела'))return speak(tasks.length?tasks.join(', '):'Список пуст')
   if(c.includes('час')||c.includes('время'))return speak('Сейчас '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
