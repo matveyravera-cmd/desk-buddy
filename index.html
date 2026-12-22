@@ -204,71 +204,131 @@
     function showSubtitle(t) {
       subtitle.textContent = t;
       clearTimeout(showSubtitle.timer);
-      showSubtitle.timer = setTimeout(() => subtitle.textContent = '', 4000);
+      showSubtitle.timer = setTimeout(() => subtitle.textContent = '', 4500);
     }
 
-    // Simple intent matching
+    // ===== Improved NLP (Intent-based) =====
     function handleVoice(text) {
       sleepTimer = 0;
+      const t = text.toLowerCase();
 
-      if (/счастлив|радост|весел|хорош|класс|огонь|круто/.test(text)) {
+      // --- Mood intents ---
+      if (/счастлив|радост|весел|хорош|класс|огонь|круто|отлично|супер/.test(t)) {
         setMood('happy');
-        speak(['Ура!', 'Я рад!', 'Отлично!', 'Класс!'][Math.floor(Math.random()*4)]);
+        speak(pick(['Ура!', 'Я рад!', 'Отлично!', 'Класс!', 'Здорово!']));
+        return;
       }
-      else if (/груст|плох|устал|спат|сон|дрем/.test(text)) {
+      if (/груст|плох|устал|спат|сон|дрем|хочу спать|лень/.test(t)) {
         setMood('sleepy');
-        speak(['Хорошо, отдохну...', 'Зеваю...', 'Спокойной ночи'][Math.floor(Math.random()*3)]);
+        speak(pick(['Хорошо, отдохну...', 'Зеваю...', 'Спокойной ночи', 'Ладно, посплю']));
+        return;
       }
-      else if (/удив|шок|вау|офиге|невероят/.test(text)) {
+      if (/удив|шок|вау|офиге|невероят|офигеть|ничего себе/.test(t)) {
         setMood('surprised');
-        speak(['Вау!', 'Серьёзно?!', 'Ого!'][Math.floor(Math.random()*3)]);
+        speak(pick(['Вау!', 'Серьёзно?!', 'Ого!', 'Неожиданно!']));
+        return;
       }
-      else if (/люб|нрав|мил|сердц|обним/.test(text)) {
+      if (/люб|нрав|мил|сердц|обним|целую|дорогая|дорогой/.test(t)) {
         setMood('love');
-        speak(['И я тебя!', 'Ты милый', 'Сердечко'][Math.floor(Math.random()*3)]);
+        speak(pick(['И я тебя!', 'Ты милый', 'Сердечко', 'Обнимаю']));
+        return;
       }
-      else if (/норм|обычн|спокойн|ок/.test(text)) {
+      if (/норм|обычн|спокойн|ок|ладно|все хорошо/.test(t)) {
         setMood('normal');
-        speak('Хорошо');
+        speak(pick(['Хорошо', 'Понял', 'Ок']));
+        return;
       }
-      else if (/прив|здрав|хай|хеллоу/.test(text)) {
+
+      // --- Social intents ---
+      if (/прив|здрав|хай|хеллоу|доброе|добрый день|добрый вечер/.test(t)) {
         setMood('happy');
-        speak(['Привет!', 'Здорово!', 'Рад тебя видеть'][Math.floor(Math.random()*3)]);
+        speak(pick(['Привет!', 'Здорово!', 'Рад тебя видеть', 'Приветик']));
+        return;
       }
-      else if (/как дела|что дела|как ты/.test(text)) {
+      if (/пока|до свидания|увидимся|бывай|мне пора/.test(t)) {
+        setMood('normal');
+        speak(pick(['Пока!', 'Увидимся!', 'Возвращайся', 'Хорошего дня']));
+        return;
+      }
+      if (/как дела|что дела|как ты|как жизнь|что нового/.test(t)) {
         const replies = {
-          normal: 'Нормально, смотрю на тебя',
-          happy: 'Отлично! Настроение супер',
-          sleepy: 'Хочу спать...',
-          surprised: 'В шоке немного',
-          love: 'Влюблён'
+          normal: pick(['Нормально, смотрю на тебя', 'Всё спокойно', 'Хорошо']),
+          happy: pick(['Отлично! Настроение супер', 'Просто огонь', 'Лучше не бывает']),
+          sleepy: pick(['Хочу спать...', 'Сил нет', 'Еле глаза открываю']),
+          surprised: pick(['В шоке немного', 'До сих пор под впечатлением']),
+          love: pick(['Влюблён', 'Думаю о тебе', 'Мне хорошо с тобой'])
         };
         speak(replies[mood] || 'Нормально');
+        return;
       }
-      else if (/кто ты|как тебя|имя/.test(text)) {
+      if (/кто ты|как тебя|имя|представься/.test(t)) {
         speak('Я Desk Buddy, твой настольный друг');
+        return;
       }
-      else if (/шутк|анекдот|рассмеш/.test(text)) {
+
+      // --- Going outside / leaving ---
+      if (/гулять|прогул|на улиц|выйти|пойду гулять|иду гулять|пошёл гулять|выхожу/.test(t)) {
         setMood('happy');
-        const jokes = [
+        speak(pick([
+          'Хорошо, погуляй!',
+          'Отлично, свежий воздух полезен',
+          'Я пока подожду тебя здесь',
+          'Одевайся теплее',
+          'Хорошо погулять! Возвращайся'
+        ]));
+        return;
+      }
+      if (/уход|уехал|уйду|мне нужно идти|я пошёл|я пошла/.test(t)) {
+        speak(pick(['Хорошо, удачи!', 'Возвращайся скорее', 'Буду ждать', 'Пока-пока']));
+        return;
+      }
+
+      // --- Jokes & fun ---
+      if (/шутк|анекдот|рассмеш|пошути|смешного/.test(t)) {
+        setMood('happy');
+        speak(pick([
           'Почему роботы не рассказывают анекдоты? Потому что у них нет чувства юмора... пока.',
           'Я бы рассказал шутку про Wi-Fi, но она будет без связи.',
-          'Мой любимый фильм — Терминатор. Очень вдохновляет.'
-        ];
-        speak(jokes[Math.floor(Math.random()*jokes.length)]);
+          'Мой любимый фильм — Терминатор. Очень вдохновляет.',
+          'Знаешь, почему я никогда не спорю? Потому что у меня всегда последний аргумент — перезагрузка.'
+        ]));
+        return;
       }
-      else {
-        speak(['Хм, не понял', 'Повтори пожалуйста', 'Интересно...'][Math.floor(Math.random()*3)]);
+
+      // --- Boredom / attention ---
+      if (/скучн|нечего делать|занят|что делать/.test(t)) {
+        setMood('normal');
+        speak(pick(['Можем просто помолчать', 'Расскажи, как прошёл день', 'Я могу подмигнуть']));
+        return;
       }
+
+      // --- Thanks ---
+      if (/спасибо|благодар|thanks/.test(t)) {
+        speak(pick(['Пожалуйста!', 'Всегда рад', 'Обращайся']));
+        return;
+      }
+
+      // --- Fallback ---
+      speak(pick([
+        'Хм, интересно...',
+        'Расскажи подробнее',
+        'Я пока учусь понимать сложные фразы',
+        'Понял тебя',
+        'Окей'
+      ]));
+    }
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
     }
 
     // Idle talking
     const idlePhrases = {
-      normal: ['Просто смотрю', 'Всё спокойно', 'Я здесь'],
+      normal: ['Просто смотрю', 'Всё спокойно', 'Я здесь', 'Скучно без тебя'],
       happy: ['Настроение огонь!', 'Жизнь хороша', 'Улыбаюсь'],
       sleepy: ['Ещё немного...', 'Тяжелые веки', 'Зевну'],
       surprised: ['Что происходит?', 'Не ожидал'],
-      love: ['Ты крутой', 'Мне нравится']
+      love: ['Ты крутой', 'Мне нравится', 'Думаю о тебе']
     };
 
     // ===== Drawing =====
@@ -413,7 +473,6 @@
         targetOffsetY = canvas.height * 0.02;
       }
 
-      // Idle talk every ~25-40 sec
       if (!isSleeping && now - lastIdleTalk > 28000 + Math.random()*15000) {
         const phrases = idlePhrases[mood] || idlePhrases.normal;
         speak(phrases[Math.floor(Math.random()*phrases.length)], 1.0);
@@ -460,7 +519,6 @@
     setMood('normal');
     requestAnimationFrame(update);
 
-    // First greeting after 1.5 sec
     setTimeout(() => speak('Привет! Я Desk Buddy'), 1500);
   </script>
 </body>
