@@ -14,7 +14,7 @@ button,input{font:inherit;border-radius:12px;border:0;padding:12px 20px}
 button{background:#222;color:#eee;cursor:pointer}
 ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
 #eyes{display:flex;gap:7vmin;justify-content:center;align-items:center;height:38vh;flex-shrink:0;position:relative;z-index:2}
-#eyes i{width:11vmin;height:17vmin;border-radius:45%/32%;background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80;transition:height .25s,border-radius .25s,rotate .25s,clip-path .25s,width .25s}
+#eyes i{width:11vmin;height:17vmin;border-radius:45%/32%;background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80;transition:height .25s,border-radius .25s,rotate .25s,clip-path .25s,width .25s,background .25s,box-shadow .25s}
 #eyes.on i{width:13vmin;height:13vmin}
 #eyes.talk i{animation:talk .4s infinite alternate}
 @keyframes talk{to{transform:scaleY(.5)}}
@@ -26,7 +26,9 @@ ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
 #eyes[data-e=wow] i{border-radius:50%;width:17vmin!important;height:19vmin!important}
 #eyes[data-e=sleep] i{height:3vmin!important}
 #eyes[data-e=love] i{background:#ff4f9a;box-shadow:0 0 3vmin #ff4f9a;clip-path:polygon(50% 100%,0 45%,0 20%,25% 0,50% 20%,75% 0,100% 20%,100% 45%);width:18vmin!important}
-#eyes:not([data-e=wow]):not([data-e=love]) i{width:11vmin;border-radius:45%/32%}
+#eyes[data-e=play] i{background:#00e676;box-shadow:0 0 4vmin #00e676aa;border-radius:40%;height:14vmin!important;width:14vmin!important;animation:playPulse 0.8s infinite alternate}
+@keyframes playPulse{from{transform:scale(1)}to{transform:scale(1.15)}}
+#eyes:not([data-e=wow]):not([data-e=love]):not([data-e=play]) i{width:11vmin;border-radius:45%/32%}
 #eyes:not([data-e]) i,#eyes[data-e=""] i{height:17vmin;box-shadow:none}
 </style>
 </head>
@@ -36,7 +38,7 @@ ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
 <div id="date"></div>
 <div id="timer"></div>
 <button id="mic">Включить голос</button>
-<div id="say">Скажите: «Пиксель, таймер 5 минут» или «Пиксель, добавь молоко»</div>
+<div id="say">Скажите: «Пиксель, таймер 5 минут» или «Пиксель, играем»</div>
 <button id="ai">Ключ Claude</button>
 <button id="ai2">Ключ GPT</button>
 <form id="f"><input id="t" placeholder="Или напишите команду"></form>
@@ -85,6 +87,14 @@ function speak(s){
 function run(text){
   const c=text.toLowerCase().trim();
   let m;
+
+  // Играем
+  if(/играем|играть|давай играть|поиграем|game/.test(c)){
+    emo('play',8000);
+    speak('Давай! Я готов играть');
+    return;
+  }
+
   if(AI.test(c))return ask(text.trim());
   const search=/^(найди|поищи|загугли)/.test(c);
   if(search)return ask(text);
