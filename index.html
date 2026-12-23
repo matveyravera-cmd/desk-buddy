@@ -7,394 +7,372 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Пиксель</title>
 <style>
-body{margin:0;min-height:100vh;background:#000;color:#eef4f2;font:18px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;box-sizing:border-box;text-align:center;position:relative}
-#clock{font-size:min(14vw,16vh);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-#date,#timer{color:#9fd8cb}#timer{font-size:40px;min-height:48px}
-button,input{font:inherit;border-radius:12px;border:0;padding:12px 20px}
-button{background:#222;color:#eee;cursor:pointer}
-ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;background:#000;color:#eef4f2;
+  font:18px system-ui,sans-serif;
+  display:flex;flex-direction:column;align-items:center;
+  gap:12px;padding:18px;text-align:center;position:relative;
+}
+#clock{font-size:min(14vw,16vh);font-weight:200;font-variant-numeric:tabular-nums}
+#date,#timer{color:#9fd8cb}
+#timer{font-size:36px;min-height:44px}
+#say{min-height:28px;opacity:0.9;font-size:16px;max-width:90%}
 
-/* Маленькая иконка микрофона */
+/* Маленький микрофон */
 #mic{
-  position:fixed;
-  top:14px;
-  right:14px;
-  width:36px;
-  height:36px;
-  border-radius:50%;
-  background:#222;
-  border:none;
-  padding:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:18px;
-  z-index:100;
-  opacity:0.7;
-  transition:0.2s;
+  position:fixed;top:16px;right:16px;
+  width:42px;height:42px;border-radius:50%;
+  background:#1a1a1a;border:2px solid #333;
+  font-size:20px;display:flex;align-items:center;justify-content:center;
+  z-index:50;cursor:pointer;transition:0.2s;
 }
-#mic.listening{
-  background:#ff1744;
-  opacity:1;
-  box-shadow:0 0 12px #ff174480;
-  animation:micPulse 1.2s infinite;
+#mic.active{
+  background:#ff1744;border-color:#ff1744;
+  box-shadow:0 0 18px #ff174466;
+  animation:pulse 1s infinite;
 }
-@keyframes micPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 
-#eyes{display:flex;gap:7vmin;justify-content:center;align-items:center;height:38vh;flex-shrink:0;position:relative;z-index:2}
-#eyes i{width:11vmin;height:17vmin;border-radius:45%/32%;background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80;transition:height .25s,border-radius .25s,rotate .25s,clip-path .25s,width .25s,background .25s,box-shadow .25s}
-#eyes.on i{width:13vmin;height:13vmin}
+button,input{
+  font:inherit;border-radius:12px;border:0;
+  padding:12px 18px;background:#222;color:#eee;
+}
+input{width:min(280px,90%);text-align:center}
+ul{list-style:none}li{padding:6px;cursor:pointer}
+
+/* Глаза */
+#eyes{
+  display:flex;gap:7vmin;justify-content:center;align-items:center;
+  height:36vh;flex-shrink:0;
+}
+#eyes i{
+  width:11vmin;height:17vmin;border-radius:45%/32%;
+  background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80;
+  transition:0.25s;
+}
 #eyes.talk i{animation:talk .4s infinite alternate}
 @keyframes talk{to{transform:scaleY(.5)}}
-#eyes[data-e=happy] i{border-radius:50% 50% 10% 10%;height:12vmin!important;clip-path:polygon(0 0,100% 0,100% 100%,50% 55%,0 100%)}
-#eyes[data-e=sad] i:first-child,#eyes[data-e=angry] i:last-child{rotate:-20deg}
-#eyes[data-e=sad] i:last-child,#eyes[data-e=angry] i:first-child{rotate:20deg}
-#eyes[data-e=sad] i,#eyes[data-e=angry] i{height:12vmin!important}
-#eyes[data-e=angry] i{background:#ff3b30;box-shadow:0 0 3vmin #ff3b30}
+
+#eyes[data-e=happy] i{
+  border-radius:50% 50% 10% 10%;height:12vmin!important;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 55%,0 100%);
+}
+#eyes[data-e=sad] i:first-child{rotate:-20deg}
+#eyes[data-e=sad] i:last-child{rotate:20deg}
+#eyes[data-e=sad] i{height:12vmin!important}
+#eyes[data-e=angry] i:first-child{rotate:20deg}
+#eyes[data-e=angry] i:last-child{rotate:-20deg}
+#eyes[data-e=angry] i{height:12vmin!important;background:#ff3b30;box-shadow:0 0 3vmin #ff3b30}
 #eyes[data-e=wow] i{border-radius:50%;width:17vmin!important;height:19vmin!important}
 #eyes[data-e=sleep] i{height:3vmin!important}
-#eyes[data-e=love] i{background:#ff4f9a;box-shadow:0 0 3vmin #ff4f9a;clip-path:polygon(50% 100%,0 45%,0 20%,25% 0,50% 20%,75% 0,100% 20%,100% 45%);width:18vmin!important}
-#eyes[data-e=play] i{background:#ff1744;box-shadow:0 0 5vmin #ff1744cc;border-radius:40% 40% 20% 20%;height:15vmin!important;width:13vmin!important;animation:angryPulse 0.6s infinite alternate}
+#eyes[data-e=love] i{
+  background:#ff4f9a;box-shadow:0 0 3vmin #ff4f9a;
+  clip-path:polygon(50% 100%,0 45%,0 20%,25% 0,50% 20%,75% 0,100% 20%,100% 45%);
+  width:18vmin!important;
+}
+#eyes[data-e=play] i{
+  background:#ff1744;box-shadow:0 0 5vmin #ff1744cc;
+  border-radius:40% 40% 20% 20%;height:15vmin!important;width:13vmin!important;
+  animation:angry 0.55s infinite alternate;
+}
 #eyes[data-e=play] i:first-child{rotate:-18deg}
 #eyes[data-e=play] i:last-child{rotate:18deg}
-@keyframes angryPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
-#eyes:not([data-e=wow]):not([data-e=love]):not([data-e=play]) i{width:11vmin;border-radius:45%/32%}
-#eyes:not([data-e]) i,#eyes[data-e=""] i{height:17vmin;box-shadow:none}
+@keyframes angry{from{transform:scale(1)}to{transform:scale(1.13)}}
 </style>
 </head>
 <body>
-<button id="mic" title="Микрофон">🎤</button>
+
+<div id="mic">🎤</div>
 
 <div id="eyes"><i></i><i></i></div>
 <div id="clock"></div>
 <div id="date"></div>
 <div id="timer"></div>
-<div id="say">Скажи «Пиксель» чтобы начать</div>
+<div id="say">Нажми 🎤 и скажи команду</div>
+
 <button id="ai">Ключ Claude</button>
 <button id="ai2">Ключ GPT</button>
-<form id="f"><input id="t" placeholder="Или напишите команду"></form>
+<form id="f"><input id="t" placeholder="Или напиши команду"></form>
 <ul id="list"></ul>
 
 <script>
-const $=id=>document.getElementById(id);
-let tasks=[], end=0, listening=false, playing=false;
-try{tasks=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
+const $ = id => document.getElementById(id);
+let tasks = [], end = 0, playing = false;
+try { tasks = JSON.parse(localStorage.getItem('tasks')) || [] } catch(e){}
 
-function draw(){
-  $('list').replaceChildren(...tasks.map((x,i)=>{
-    const li=document.createElement('li');
-    li.textContent=x;
-    li.onclick=()=>{tasks.splice(i,1);draw()};
+function draw() {
+  $('list').replaceChildren(...tasks.map((x, i) => {
+    const li = document.createElement('li');
+    li.textContent = x;
+    li.onclick = () => { tasks.splice(i, 1); draw(); };
     return li;
   }));
-  try{localStorage.setItem('tasks',JSON.stringify(tasks))}catch(e){}
+  try { localStorage.setItem('tasks', JSON.stringify(tasks)); } catch(e){}
 }
+draw();
 
 let emoTimer;
-function emo(e, ms=0){
-  // ms=0 значит держать бесконечно (пока сами не сменим)
+function setEyes(mood, hold = false) {
   clearTimeout(emoTimer);
-  $('eyes').dataset.e = e;
-  if(ms > 0){
-    emoTimer = setTimeout(()=>{
-      if(!playing) $('eyes').dataset.e = '';
-    }, ms);
+  $('eyes').dataset.e = mood || '';
+  if (!hold && mood) {
+    emoTimer = setTimeout(() => {
+      if (!playing) $('eyes').dataset.e = '';
+    }, 4500);
   }
 }
 
-function speak(s){
-  $('say').textContent = s;
-  if(!window.speechSynthesis) return;
+function speak(text) {
+  $('say').textContent = text;
+  if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  setTimeout(()=>{
-    const u = new SpeechSynthesisUtterance(s);
-    u.lang = 'ru-RU';
-    u.rate = 0.95;
-    u.pitch = 1.05;
-    const voices = speechSynthesis.getVoices();
-    const ru = voices.find(v => v.lang.startsWith('ru'));
-    if(ru) u.voice = ru;
-    u.onstart = () => $('eyes').classList.add('talk');
-    u.onend = () => $('eyes').classList.remove('talk');
-    speechSynthesis.speak(u);
-  }, 100);
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  u.rate = 0.95;
+  const voices = speechSynthesis.getVoices();
+  const ru = voices.find(v => v.lang.startsWith('ru'));
+  if (ru) u.voice = ru;
+  u.onstart = () => $('eyes').classList.add('talk');
+  u.onend = () => $('eyes').classList.remove('talk');
+  speechSynthesis.speak(u);
 }
 
-if(window.speechSynthesis){
+if (window.speechSynthesis) {
   speechSynthesis.getVoices();
   speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }
 
-function run(text){
-  const c = text.toLowerCase().trim();
-  console.log('Команда:', c);
+function run(raw) {
+  let text = raw.toLowerCase().trim();
+  // убираем имя если есть
+  text = text.replace(/пиксел[ьяю]?\s*/gi, '').replace(/pixel\s*/gi, '').trim();
 
-  // === Режим игры ===
-  if(playing){
-    if(/выиграл|победил|я выиграл|я победил/.test(c)){
+  console.log('Команда:', text);
+
+  // ===== Режим игры =====
+  if (playing) {
+    if (/выиграл|победил/.test(text)) {
       playing = false;
-      emo('happy', 4000);
+      setEyes('happy');
       speak('Поздравляю! Ты победил!');
       return;
     }
-    if(/проиграл|я проиграл|поражение/.test(c)){
+    if (/проиграл/.test(text)) {
       playing = false;
-      emo('sad', 4000);
+      setEyes('sad');
       speak('Ничего, в следующий раз повезёт');
       return;
     }
-    if(/всё|все|хватит|закончил|стоп|конец|выход/.test(c)){
+    if (/всё|все|хватит|закончил|стоп|конец|выход/.test(text)) {
       playing = false;
-      emo('', 0);
-      $('eyes').dataset.e = '';
+      setEyes('');
       speak('Хорошо, закончили');
       return;
     }
-    // Пока играем — просто подтверждаем
     speak('Играем дальше!');
     return;
   }
 
   // Начать игру
-  if(/играем|играть|поиграем|game|поиграть|давай играть/.test(c)){
+  if (/играем|играть|поиграем|game|поиграть/.test(text)) {
     playing = true;
-    emo('play', 0); // держим бесконечно
-    speak('Давай! Я готов. Скажи когда закончишь');
+    setEyes('play', true); // держим
+    speak('Давай! Скажи когда закончишь');
     return;
   }
 
   // Эмоции
-  if(/улыб|радуй|молодец|счастлив/.test(c)){ emo('happy',3500); speak('Ура!'); return; }
-  if(/груст/.test(c)){ emo('sad',3500); speak('Ой...'); return; }
-  if(/зл|злой|злись/.test(c)){ emo('angry',3500); speak('Ррр!'); return; }
-  if(/удиви|вау|wow/.test(c)){ emo('wow',3500); speak('Вау!'); return; }
-  if(/спи|усни|спать/.test(c)){ emo('sleep',8000); speak('Спокойной ночи'); return; }
-  if(/люблю|любовь|сердце/.test(c)){ emo('love',4000); speak('И я тебя'); return; }
+  if (/улыб|радуй|молодец|счастлив/.test(text)) { setEyes('happy'); speak('Ура!'); return; }
+  if (/груст/.test(text)) { setEyes('sad'); speak('Ой...'); return; }
+  if (/зл|злой|злись/.test(text)) { setEyes('angry'); speak('Ррр!'); return; }
+  if (/удиви|вау|wow/.test(text)) { setEyes('wow'); speak('Вау!'); return; }
+  if (/спи|усни|спать/.test(text)) { setEyes('sleep'); speak('Спокойной ночи'); return; }
+  if (/люблю|любовь|сердце/.test(text)) { setEyes('love'); speak('И я тебя'); return; }
 
   // Таймер
-  if(c.includes('таймер') || /\d+\s*(минут|секунд)/.test(c)){
-    if(c.includes('стоп')||c.includes('отмен')){
-      end=0; return speak('Таймер отменён');
-    }
-    const m = c.match(/(\d+)/);
+  if (text.includes('таймер') || /\d+\s*(минут|секунд)/.test(text)) {
+    if (/стоп|отмен/.test(text)) { end = 0; speak('Таймер отменён'); return; }
+    const m = text.match(/(\d+)/);
     const n = m ? +m[1] : 1;
-    const isSec = /сек/.test(c);
-    end = Date.now() + n * (isSec ? 1000 : 60000);
-    return speak('Таймер на ' + n + (isSec ? ' секунд' : ' минут'));
+    const sec = /сек/.test(text);
+    end = Date.now() + n * (sec ? 1000 : 60000);
+    speak('Таймер на ' + n + (sec ? ' секунд' : ' минут'));
+    return;
   }
 
   // Список
   let m;
-  if(m = c.match(/(?:добавь|добавить|запиши)\s+(.+)/)){
-    tasks.push(m[1]); emo('happy',2500); draw();
-    return speak('Добавил ' + m[1]);
+  if (m = text.match(/(?:добавь|добавить|запиши)\s+(.+)/)) {
+    tasks.push(m[1]); setEyes('happy'); draw();
+    speak('Добавил ' + m[1]); return;
   }
-  if(c.includes('очисти') || c.includes('удали всё')){
-    tasks=[]; draw(); return speak('Список очищен');
-  }
-  if(c.includes('список') || c.includes('дела')){
-    return speak(tasks.length ? tasks.join(', ') : 'Список пустой');
-  }
+  if (/очисти|удали всё/.test(text)) { tasks = []; draw(); speak('Список очищен'); return; }
+  if (/список|дела/.test(text)) { speak(tasks.length ? tasks.join(', ') : 'Список пустой'); return; }
 
   // Время
-  if(c.includes('час') || c.includes('время') || c.includes('который')){
-    return speak('Сейчас ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+  if (/час|время|который/.test(text)) {
+    speak('Сейчас ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}));
+    return;
   }
 
   // Привет
-  if(/привет|здравствуй|хай|hello/.test(c)){
-    emo('happy',2500);
-    return speak('Привет!');
+  if (/привет|здравствуй|хай|hello/.test(text)) {
+    setEyes('happy'); speak('Привет!'); return;
   }
 
   // Просто имя
-  if(/^(пиксел|pixel|пикс)$/.test(c)){
-    emo('wow',2000);
-    return speak('Да?');
+  if (!text) {
+    setEyes('wow');
+    speak('Да?');
+    return;
   }
 
-  speak('Не понял команду');
+  speak('Не понял. Скажи: играем, таймер 5 минут или добавь молоко');
 }
 
 // Часы
-setInterval(()=>{
+setInterval(() => {
   const d = new Date();
-  $('clock').textContent = d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-  $('date').textContent = d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
-  if(!end){$('timer').textContent='';return}
-  const s = Math.ceil((end - d)/1000);
-  if(s <= 0){
+  $('clock').textContent = d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+  $('date').textContent = d.toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'});
+  if (!end) { $('timer').textContent = ''; return; }
+  const s = Math.ceil((end - d) / 1000);
+  if (s <= 0) {
     end = 0;
-    emo('wow',5000);
+    setEyes('wow');
     speak('Время вышло!');
   } else {
     $('timer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
   }
 }, 250);
 
-// ========== РАСПОЗНАВАНИЕ ==========
+// ===== ГОЛОС (надёжный режим для iPhone) =====
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+let isListening = false;
 
-function startListening(){
-  if(!rec || listening) return;
-  try{
-    rec.start();
-    listening = true;
-    $('mic').classList.add('listening');
-  }catch(e){}
-}
-
-function stopListening(){
-  if(!rec) return;
-  try{ rec.stop(); }catch(e){}
-  listening = false;
-  $('mic').classList.remove('listening');
-}
-
-if(SR){
+if (SR) {
   rec = new SR();
   rec.lang = 'ru-RU';
-  rec.continuous = true;
+  rec.continuous = false;
   rec.interimResults = false;
 
   rec.onresult = (e) => {
-    const text = e.results[e.results.length-1][0].transcript.trim();
-    console.log('Услышал:', text);
-
-    const lower = text.toLowerCase();
-
-    // Реагируем только если есть имя или мы уже в режиме игры
-    if(playing || /пиксел|pixel|пикс/.test(lower)){
-      // Убираем имя
-      let cmd = lower
-        .replace(/пиксел[ьяю]?\s*/gi, '')
-        .replace(/pixel\s*/gi, '')
-        .trim();
-
-      if(!cmd && !playing){
-        emo('wow',1800);
-        speak('Да?');
-      } else {
-        run(cmd || text);
-      }
-    }
+    const text = e.results[0][0].transcript;
+    $('say').textContent = 'Услышал: ' + text;
+    run(text);
   };
 
   rec.onerror = (e) => {
-    console.log('Ошибка:', e.error);
-    listening = false;
-    $('mic').classList.remove('listening');
-
-    if(e.error === 'not-allowed'){
-      $('say').textContent = 'Разреши микрофон в настройках Safari';
-    } else {
-      // Пробуем перезапустить через секунду
-      setTimeout(startListening, 1000);
+    isListening = false;
+    $('mic').classList.remove('active');
+    if (e.error === 'not-allowed') {
+      $('say').textContent = 'Разреши микрофон в настройках';
+    } else if (e.error === 'no-speech') {
+      $('say').textContent = 'Ничего не услышал, нажми ещё раз';
     }
   };
 
   rec.onend = () => {
-    listening = false;
-    $('mic').classList.remove('listening');
-    // Авто-перезапуск
-    setTimeout(startListening, 400);
+    isListening = false;
+    $('mic').classList.remove('active');
   };
 }
 
-// Клик по маленькой иконке — вкл/выкл
 $('mic').onclick = () => {
-  if(listening){
-    stopListening();
-    $('say').textContent = 'Микрофон выключен';
-  } else {
-    // Разблокируем звук
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance('');
-    speechSynthesis.speak(u);
+  if (!rec) {
+    $('say').textContent = 'Голос не поддерживается';
+    return;
+  }
 
-    startListening();
-    $('say').textContent = 'Слушаю... Скажи «Пиксель»';
-    speak('Слушаю');
+  if (isListening) {
+    try { rec.stop(); } catch(e) {}
+    return;
+  }
+
+  // Разблокируем звук iOS
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+
+  isListening = true;
+  $('mic').classList.add('active');
+  $('say').textContent = 'Говори...';
+
+  try {
+    rec.start();
+  } catch(e) {
+    isListening = false;
+    $('mic').classList.remove('active');
   }
 };
 
-// Автостарт через 1 секунду после загрузки
-setTimeout(()=>{
-  if(rec){
-    startListening();
-    $('say').textContent = 'Слушаю... Скажи «Пиксель»';
-  }
-}, 800);
-
-// Текстовый ввод
+// Текст
 $('f').onsubmit = e => {
   e.preventDefault();
-  if($('t').value.trim()){
-    run($('t').value.trim());
-    $('t').value = '';
-  }
+  const v = $('t').value.trim();
+  if (v) { run(v); $('t').value = ''; }
 };
 
-draw();
-
-// Анимация глаз
+// Глаза следят
 let tx=0,ty=0,x=0,y=0,vx=0,vy=0;
-const look=(a,b)=>{tx=a;ty=b};
-function frame(){
-  vx=(vx+(tx-x)*.09)*.5;
-  vy=(vy+(ty-y)*.09)*.5;
-  x+=vx;y+=vy;
-  $('eyes').style.transform=`translate(${x}vw,${y}vh)`;
-  requestAnimationFrame(frame);
+function look(a,b){tx=a;ty=b}
+(function loop(){
+  vx = (vx + (tx-x)*0.09)*0.5;
+  vy = (vy + (ty-y)*0.09)*0.5;
+  x += vx; y += vy;
+  $('eyes').style.transform = `translate(${x}vw,${y}vh)`;
+  requestAnimationFrame(loop);
+})();
+
+let lastTouch = 0;
+function blink(){
+  document.querySelectorAll('#eyes i').forEach(el => {
+    el.animate([{transform:'scaleY(1)'},{transform:'scaleY(0.15)',offset:0.5},{transform:'scaleY(1)'}], {duration:240});
+  });
 }
-requestAnimationFrame(frame);
-
-let touched=0;
-const blink=()=>document.querySelectorAll('#eyes i').forEach(d=>d.animate(
-  [{transform:'scaleY(1)'},{transform:'scaleY(.2)',offset:.5},{transform:'scaleY(1)'}],
-  {duration:260,easing:'ease-in-out'}
-));
-
 function wander(){
-  if(Date.now()-touched>2000){
-    const spots=[[0,0],[0,0],[-6,3],[6,-2],[-5,-2],[5,3]];
+  if (Date.now() - lastTouch > 2000) {
+    const spots = [[0,0],[0,0],[-5,2],[5,-2],[-4,-2],[4,3]];
     look(...spots[Math.random()*spots.length|0]);
-    if(Math.random()<.6)blink();
+    if (Math.random() < 0.55) blink();
   }
-  setTimeout(wander,1600+Math.random()*2200);
+  setTimeout(wander, 1500 + Math.random()*2000);
 }
 wander();
 
-addEventListener('pointermove',e=>{
-  touched=Date.now();
-  look((e.clientX/innerWidth-.5)*40,(e.clientY/innerHeight-.5)*14);
+addEventListener('pointermove', e => {
+  lastTouch = Date.now();
+  look((e.clientX/innerWidth-0.5)*38, (e.clientY/innerHeight-0.5)*12);
 });
 
-$('eyes').onclick = () => emo('happy',2500);
+$('eyes').onclick = () => setEyes('happy');
 
 // Ключи
-const load = n => {try{return localStorage.getItem(n)||''}catch(e){return ''}};
-const keys = {key:load('key'), key2:load('key2')};
+const keys = {
+  key: localStorage.getItem('key') || '',
+  key2: localStorage.getItem('key2') || ''
+};
 
-for(const [btn,n,label] of [['ai','key','Claude'],['ai2','key2','GPT']]){
+[['ai','key','Claude'],['ai2','key2','GPT']].forEach(([btn, name, label]) => {
   $(btn).onclick = () => {
-    if($('keybox')) $('keybox').remove();
-    const i = document.createElement('input');
-    i.id = 'keybox';
-    i.type = 'password';
-    i.placeholder = 'Ключ ' + label + ', затем Enter';
-    i.onkeydown = e => {
-      if(e.key !== 'Enter') return;
-      keys[n] = i.value.trim();
-      try{localStorage.setItem(n, keys[n])}catch(x){}
-      i.remove();
-      speak(keys[n] ? 'Ключ сохранён' : 'Ключ удалён');
+    const old = document.getElementById('keybox');
+    if (old) old.remove();
+    const inp = document.createElement('input');
+    inp.id = 'keybox';
+    inp.type = 'password';
+    inp.placeholder = 'Ключ ' + label;
+    inp.onkeydown = e => {
+      if (e.key !== 'Enter') return;
+      keys[name] = inp.value.trim();
+      localStorage.setItem(name, keys[name]);
+      inp.remove();
+      speak(keys[name] ? 'Ключ сохранён' : 'Ключ удалён');
     };
-    $(btn).after(i);
-    i.focus();
+    $(btn).after(inp);
+    inp.focus();
   };
-}
+});
 </script>
 </body>
 </html>
