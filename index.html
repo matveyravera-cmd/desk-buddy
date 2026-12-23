@@ -1,28 +1,23 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Пиксель</title>
 <style>
-body{margin:0;min-height:100vh;background:#14283a;color:#eef4f2;font:18px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;box-sizing:border-box;text-align:center}
-#clock{font-size:min(26vw,38vh);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+body{margin:0;min-height:100vh;background:#000;color:#eef4f2;font:18px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;box-sizing:border-box;text-align:center}
+#clock{font-size:min(14vw,16vh);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
 #date,#timer{color:#9fd8cb}#timer{font-size:40px;min-height:48px}
 button,input{font:inherit;border-radius:12px;border:0;padding:12px 20px}
-button{background:#9fd8cb;color:#14283a;cursor:pointer}
+button{background:#222;color:#eee;cursor:pointer}
 ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
-body{background:#000}
-button{background:#222;color:#eee}
-#clock{font-size:min(14vw,16vh)}
-#eyes,.tail{display:flex;gap:18vw;justify-content:center;align-items:center;height:30vh;transition:none}
-#eyes i,.tail i{width:9vmin;height:11vmin;border-radius:50%;background:#fff;transition:width .2s,height .2s}
+#eyes{display:flex;gap:7vmin;justify-content:center;align-items:center;height:38vh;flex-shrink:0;position:relative;z-index:2}
+#eyes i{width:11vmin;height:17vmin;border-radius:45%/32%;background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80;transition:height .25s,border-radius .25s,rotate .25s,clip-path .25s,width .25s}
 #eyes.on i{width:13vmin;height:13vmin}
 #eyes.talk i{animation:talk .4s infinite alternate}
-@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 @keyframes talk{to{transform:scaleY(.5)}}
-.tail{position:absolute;left:0;right:0;pointer-events:none}
-#eyes{position:relative;z-index:2}
-#eyes{gap:9vw}
-#eyes i,#eyes.on i{width:12vmin;height:18vmin;border-radius:30%;background:#1e9bff;box-shadow:0 0 3vmin #1e9bff80}
-#eyes i{transition:height .25s,border-radius .25s,rotate .25s,clip-path .25s}
 #eyes[data-e=happy] i{border-radius:50% 50% 10% 10%;height:12vmin!important;clip-path:polygon(0 0,100% 0,100% 100%,50% 55%,0 100%)}
 #eyes[data-e=sad] i:first-child,#eyes[data-e=angry] i:last-child{rotate:-20deg}
 #eyes[data-e=sad] i:last-child,#eyes[data-e=angry] i:first-child{rotate:20deg}
@@ -31,18 +26,223 @@ button{background:#222;color:#eee}
 #eyes[data-e=wow] i{border-radius:50%;width:17vmin!important;height:19vmin!important}
 #eyes[data-e=sleep] i{height:3vmin!important}
 #eyes[data-e=love] i{background:#ff4f9a;box-shadow:0 0 3vmin #ff4f9a;clip-path:polygon(50% 100%,0 45%,0 20%,25% 0,50% 20%,75% 0,100% 20%,100% 45%);width:18vmin!important}
-#eyes{gap:7vmin;height:38vh;flex-shrink:0}
 #eyes:not([data-e=wow]):not([data-e=love]) i{width:11vmin;border-radius:45%/32%}
 #eyes:not([data-e]) i,#eyes[data-e=""] i{height:17vmin;box-shadow:none}
-</style></head><body>
+</style>
+</head>
+<body>
 <div id="eyes"><i></i><i></i></div>
-<div id="clock"></div><div id="date"></div><div id="timer"></div>
+<div id="clock"></div>
+<div id="date"></div>
+<div id="timer"></div>
 <button id="mic">Включить голос</button>
 <div id="say">Скажите: «Пиксель, таймер 5 минут» или «Пиксель, добавь молоко»</div>
 <button id="ai">Ключ Claude</button>
 <button id="ai2">Ключ GPT</button>
- form id="f"><input id="t" placeholder="Или напишите команду"></form>
+<form id="f"><input id="t" placeholder="Или напишите команду"></form>
 <ul id="list"></ul>
-<script src="pixel.js"></script>
-<script src="pixel2.js"></script>
-</body></html>
+
+<script>
+const $=id=>document.getElementById(id);
+let tasks=[],end=0,listening=false;
+try{tasks=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
+
+function draw(){
+  $('list').replaceChildren(...tasks.map((x,i)=>{
+    const li=document.createElement('li');
+    li.textContent=x;
+    li.onclick=()=>{tasks.splice(i,1);draw()};
+    return li;
+  }));
+  try{localStorage.setItem('tasks',JSON.stringify(tasks))}catch(e){}
+}
+
+let emoTimer;
+function emo(e,ms=4000){
+  clearTimeout(emoTimer);
+  $('eyes').dataset.e=e;
+  emoTimer=setTimeout(()=>{$('eyes').dataset.e=''},ms);
+}
+
+const words={happy:/улыб|радуй|молодец/,sad:/груст/,angry:/злись|злой/,wow:/удиви/,sleep:/спи|усни/,love:/люблю|любовь/};
+
+function hear(t){
+  const m=t.match(/пиксел[ьяю]?[\s,.!?]*(.*)/i);
+  if(!m)return;
+  if(m[1].trim())run(m[1]);
+  else{emo('wow',1500);speak('Да?')}
+}
+
+function speak(s){
+  $('say').textContent=s;
+  if(window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(s);
+    u.lang='ru-RU';
+    speechSynthesis.speak(u);
+  }
+}
+
+function run(text){
+  const c=text.toLowerCase().trim();
+  let m;
+  if(AI.test(c))return ask(text.trim());
+  const search=/^(найди|поищи|загугли)/.test(c);
+  if(search)return ask(text);
+  for(const k in words)if(words[k].test(c))return emo(k);
+  if(c.includes('таймер')){
+    if(c.includes('стоп')||c.includes('отмен')){end=0;return speak('Таймер отменён')}
+    m=c.match(/(\d+)\s*(сек|мин|час)?/);
+    const n=m?+m[1]:1,u=m&&m[2]||'мин';
+    end=Date.now()+n*(u==='сек'?1:u==='час'?3600:60)*1000;
+    return speak('Таймер запущен: '+n+' '+u);
+  }
+  if(m=c.match(/^(?:добавь|добавить|запиши)\s+(.+)/)){
+    tasks.push(m[1]);emo('happy');draw();return speak('Добавил: '+m[1]);
+  }
+  if(c.includes('очисти')){tasks=[];draw();return speak('Список пуст')}
+  if(c.includes('список')||c.includes('дела'))return speak(tasks.length?tasks.join(', '):'Список пуст');
+  if(c.includes('час')||c.includes('время'))return speak('Сейчас '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+  ask(text);
+}
+
+setInterval(()=>{
+  const d=new Date();
+  $('clock').textContent=d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('date').textContent=d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  if(!end){$('timer').textContent='';return}
+  const s=Math.ceil((end-d)/1000);
+  if(s<=0){end=0;emo('wow',6000);speak('Время вышло')}
+  else $('timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+},250);
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec;
+if(SR){
+  rec=new SR();
+  rec.lang='ru-RU';
+  rec.continuous=true;
+  rec.onresult=e=>{if(!speechSynthesis.speaking)hear(e.results[e.results.length-1][0].transcript)};
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      listening=false;
+      $('mic').textContent='Включить голос';
+      $('say').textContent='Нет доступа к микрофону. Разрешите его в настройках браузера.';
+    }
+  };
+  rec.onend=()=>{if(listening)setTimeout(()=>{try{rec.start()}catch(e){}},500)};
+}
+
+$('mic').onclick=()=>{
+  if(!rec){$('say').textContent='Этот браузер не распознаёт речь. Откройте в Chrome.';return}
+  listening=!listening;
+  $('mic').textContent=listening?'Выключить голос':'Включить голос';
+  try{listening?rec.start():rec.stop()}catch(e){}
+  if(listening&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
+};
+
+$('f').onsubmit=e=>{e.preventDefault();if($('t').value)run($('t').value);$('t').value=''};
+draw();
+
+let tx=0,ty=0,x=0,y=0,vx=0,vy=0;
+const look=(a,b)=>{tx=a;ty=b};
+function frame(){
+  vx=(vx+(tx-x)*.09)*.5;
+  vy=(vy+(ty-y)*.09)*.5;
+  x+=vx;y+=vy;
+  $('eyes').style.transform=`translate(${x}vw,${y}vh)`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let touched=0;
+const blink=()=>document.querySelectorAll('#eyes i').forEach(d=>d.animate(
+  [{transform:'scaleY(1)'},{transform:'scaleY(.2)',offset:.5},{transform:'scaleY(1)'}],
+  {duration:260,easing:'ease-in-out'}
+));
+
+function wander(){
+  if(Date.now()-touched>2000){
+    const spots=[[0,0],[0,0],[-6,3],[6,-2],[-5,-2],[5,3]];
+    look(...spots[Math.random()*spots.length|0]);
+    if(Math.random()<.7)blink();
+  }
+  setTimeout(wander,1500+Math.random()*2000);
+}
+wander();
+
+addEventListener('pointermove',e=>{
+  touched=Date.now();
+  look((e.clientX/innerWidth-.5)*40,(e.clientY/innerHeight-.5)*14);
+});
+
+setInterval(()=>{
+  $('eyes').className=window.speechSynthesis&&speechSynthesis.speaking?'talk':listening?'on':'';
+},150);
+
+$('eyes').onclick=()=>emo('happy',2000);
+
+const AI=/^спроси\s+(?:у\s+)?(gpt|гпт|джипити|чат\s?гпт|chatgpt|claude|клода|клод)[\s,:.]*/i;
+const load=n=>{try{return localStorage.getItem(n)||''}catch(e){return ''}};
+const keys={key:load('key'),key2:load('key2')};
+
+for(const [btn,n,label] of [['ai','key','Claude'],['ai2','key2','GPT']]){
+  $(btn).onclick=()=>{
+    if($('keybox'))$('keybox').remove();
+    const i=document.createElement('input');
+    i.id='keybox';
+    i.type='password';
+    i.placeholder='Ключ '+label+', затем Enter';
+    i.onkeydown=e=>{
+      if(e.key!=='Enter')return;
+      keys[n]=i.value.trim();
+      try{localStorage.setItem(n,keys[n])}catch(x){}
+      i.remove();
+      speak(keys[n]?'Ключ сохранён':'Ключ удалён');
+    };
+    $(btn).after(i);
+    i.focus();
+  };
+}
+
+const chat=[];
+const SYSTEM='Тебя зовут Пиксель, ты настольный помощник. Характер: добрый и спокойный, весёлый, подбадриваешь, иногда по-доброму и без обид подкалываешь, объясняешь умно и по делу, как наставник. Если человеку плохо, не шути и не подкалывай. Отвечай по-русски, коротко, простым текстом без разметки: ответ читается вслух.';
+
+async function post(url,headers,body){
+  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+}
+
+async function ask(q){
+  const m=q.match(AI),gpt=!!m&&!/claude|клод/i.test(m[1]);
+  if(m)q=q.slice(m[0].length).trim();
+  if(!q)return speak('Что спросить?');
+  const key=gpt?keys.key2:keys.key;
+  if(!key)return speak('Сначала добавьте ключ '+(gpt?'GPT':'Claude'));
+  const web=/^(найди|поищи|загугли)/i.test(q);
+  const messages=[...chat,{role:'user',content:q}];
+  $('say').textContent='Думаю…';
+  try{
+    let a;
+    if(gpt){
+      const d=await post('https://api.openai.com/v1/responses',{authorization:'Bearer '+key},
+        {model:'gpt-4o-mini',instructions:SYSTEM,input:messages,max_output_tokens:1000});
+      a=d.output?.filter(o=>o.type==='message').flatMap(o=>o.content).filter(x=>x.type==='output_text').map(x=>x.text).join('')||'';
+    }else{
+      const d=await post('https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        {model:'claude-3-5-haiku-20241022',max_tokens:1000,system:SYSTEM,messages});
+      a=d.content?.filter(x=>x.type==='text').map(x=>x.text).join('')||'';
+    }
+    if(!a)throw new Error('empty');
+    chat.push({role:'user',content:q},{role:'assistant',content:a});
+    if(chat.length>10)chat.splice(0,chat.length-10);
+    emo('happy',2000);
+    speak(a);
+  }catch(e){
+    emo('sad');
+    speak('Не получилось получить ответ. Проверьте ключ, баланс и интернет.');
+  }
+}
+</script>
+</body>
+</html>
