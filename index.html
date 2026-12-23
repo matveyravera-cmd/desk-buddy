@@ -19,7 +19,6 @@ body{
 #timer{font-size:36px;min-height:44px}
 #say{min-height:28px;opacity:0.9;font-size:16px;max-width:90%}
 
-/* Маленький микрофон */
 #mic{
   position:fixed;top:16px;right:16px;
   width:42px;height:42px;border-radius:50%;
@@ -41,7 +40,6 @@ button,input{
 input{width:min(280px,90%);text-align:center}
 ul{list-style:none}li{padding:6px;cursor:pointer}
 
-/* Глаза */
 #eyes{
   display:flex;gap:7vmin;justify-content:center;align-items:center;
   height:36vh;flex-shrink:0;
@@ -91,8 +89,8 @@ ul{list-style:none}li{padding:6px;cursor:pointer}
 <div id="timer"></div>
 <div id="say">Нажми 🎤 и скажи команду</div>
 
-<button id="ai">Ключ Claude</button>
 <button id="ai2">Ключ GPT</button>
+<button id="ai">Ключ Claude</button>
 <form id="f"><input id="t" placeholder="Или напиши команду"></form>
 <ul id="list"></ul>
 
@@ -123,19 +121,35 @@ function setEyes(mood, hold = false) {
   }
 }
 
+// Улучшенный голос
 function speak(text) {
   $('say').textContent = text;
   if (!window.speechSynthesis) return;
+
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ru-RU';
-  u.rate = 0.95;
-  const voices = speechSynthesis.getVoices();
-  const ru = voices.find(v => v.lang.startsWith('ru'));
-  if (ru) u.voice = ru;
-  u.onstart = () => $('eyes').classList.add('talk');
-  u.onend = () => $('eyes').classList.remove('talk');
-  speechSynthesis.speak(u);
+
+  setTimeout(() => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    u.rate = 1.05;      // чуть быстрее
+    u.pitch = 1.15;     // чуть выше (более живой)
+    u.volume = 1;
+
+    const voices = speechSynthesis.getVoices();
+
+    // Предпочитаем качественные русские голоса
+    const preferred = voices.find(v => 
+      v.lang.startsWith('ru') && (v.name.includes('Milena') || v.name.includes('Yuri') || v.name.includes('Katya') || v.name.includes('Enhanced'))
+    ) || voices.find(v => v.lang.startsWith('ru') && v.localService) 
+      || voices.find(v => v.lang.startsWith('ru'));
+
+    if (preferred) u.voice = preferred;
+
+    u.onstart = () => $('eyes').classList.add('talk');
+    u.onend = () => $('eyes').classList.remove('talk');
+
+    speechSynthesis.speak(u);
+  }, 80);
 }
 
 if (window.speechSynthesis) {
@@ -143,41 +157,121 @@ if (window.speechSynthesis) {
   speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }
 
+// ===== GPT как основной =====
+const keys = {
+  gpt: localStorage.getItem('key2') || '',
+  claude: localStorage.getItem('key') || ''
+};
+
+const SYSTEM = `Тебя зовут Пиксель. Ты настольный голосовой помощник. 
+Характер: дружелюбный, немного дерзкий, весёлый, отвечаешь коротко и по делу. 
+Говоришь как живой парень, без канцелярита. Отвечай только на русском, короткими фразами — текст будет произноситься вслух.`;
+
+const chat = [];
+
+async function askAI(question) {
+  // Сначала пробуем GPT, потом Claude
+  const useGPT = !!keys.gpt;
+  const key = useGPT ? keys.gpt : keys.claude;
+
+  if (!key) {
+    speak('Сначала добавь ключ GPT');
+    return;
+  }
+
+  $('say').textContent = 'Думаю...';
+  setEyes('wow');
+
+  try {
+    let answer = '';
+
+    if (useGPT) {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + key
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: SYSTEM },
+            ...chat,
+            { role: 'user', content: question }
+          ],
+          max_tokens: 400,
+          temperature: 0.8
+        })
+      });
+
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      answer = data.choices?.[0]?.message?.content || '';
+    } else {
+      // Claude как запасной
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-haiku-20241022',
+          max_tokens: 400,
+          system: SYSTEM,
+          messages: [...chat, { role: 'user', content: question }]
+        })
+      });
+
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      answer = data.content?.filter(x => x.type === 'text').map(x => x.text).join('') || '';
+    }
+
+    if (!answer) throw new Error('empty');
+
+    chat.push({ role: 'user', content: question });
+    chat.push({ role: 'assistant', content: answer });
+    if (chat.length > 12) chat.splice(0, 2);
+
+    setEyes('happy');
+    speak(answer);
+
+  } catch (err) {
+    console.error(err);
+    setEyes('sad');
+    speak('Не получилось. Проверь ключ и интернет');
+  }
+}
+
 function run(raw) {
   let text = raw.toLowerCase().trim();
-  // убираем имя если есть
   text = text.replace(/пиксел[ьяю]?\s*/gi, '').replace(/pixel\s*/gi, '').trim();
 
   console.log('Команда:', text);
 
-  // ===== Режим игры =====
+  // Режим игры
   if (playing) {
     if (/выиграл|победил/.test(text)) {
-      playing = false;
-      setEyes('happy');
-      speak('Поздравляю! Ты победил!');
-      return;
+      playing = false; setEyes('happy');
+      speak('Поздравляю! Ты победил!'); return;
     }
     if (/проиграл/.test(text)) {
-      playing = false;
-      setEyes('sad');
-      speak('Ничего, в следующий раз повезёт');
-      return;
+      playing = false; setEyes('sad');
+      speak('Ничего, в следующий раз повезёт'); return;
     }
     if (/всё|все|хватит|закончил|стоп|конец|выход/.test(text)) {
-      playing = false;
-      setEyes('');
-      speak('Хорошо, закончили');
-      return;
+      playing = false; setEyes('');
+      speak('Хорошо, закончили'); return;
     }
-    speak('Играем дальше!');
-    return;
+    speak('Играем дальше!'); return;
   }
 
-  // Начать игру
   if (/играем|играть|поиграем|game|поиграть/.test(text)) {
     playing = true;
-    setEyes('play', true); // держим
+    setEyes('play', true);
     speak('Давай! Скажи когда закончишь');
     return;
   }
@@ -216,19 +310,18 @@ function run(raw) {
     return;
   }
 
-  // Привет
   if (/привет|здравствуй|хай|hello/.test(text)) {
     setEyes('happy'); speak('Привет!'); return;
   }
 
-  // Просто имя
   if (!text) {
     setEyes('wow');
     speak('Да?');
     return;
   }
 
-  speak('Не понял. Скажи: играем, таймер 5 минут или добавь молоко');
+  // Всё остальное — отправляем в GPT
+  askAI(raw);
 }
 
 // Часы
@@ -247,7 +340,7 @@ setInterval(() => {
   }
 }, 250);
 
-// ===== ГОЛОС (надёжный режим для iPhone) =====
+// Распознавание
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 let isListening = false;
@@ -291,7 +384,6 @@ $('mic').onclick = () => {
     return;
   }
 
-  // Разблокируем звук iOS
   speechSynthesis.cancel();
   speechSynthesis.speak(new SpeechSynthesisUtterance(''));
 
@@ -307,14 +399,13 @@ $('mic').onclick = () => {
   }
 };
 
-// Текст
 $('f').onsubmit = e => {
   e.preventDefault();
   const v = $('t').value.trim();
   if (v) { run(v); $('t').value = ''; }
 };
 
-// Глаза следят
+// Глаза
 let tx=0,ty=0,x=0,y=0,vx=0,vy=0;
 function look(a,b){tx=a;ty=b}
 (function loop(){
@@ -348,13 +439,8 @@ addEventListener('pointermove', e => {
 
 $('eyes').onclick = () => setEyes('happy');
 
-// Ключи
-const keys = {
-  key: localStorage.getItem('key') || '',
-  key2: localStorage.getItem('key2') || ''
-};
-
-[['ai','key','Claude'],['ai2','key2','GPT']].forEach(([btn, name, label]) => {
+// Кнопки ключей (GPT первый)
+[['ai2','gpt','GPT'],['ai','claude','Claude']].forEach(([btn, name, label]) => {
   $(btn).onclick = () => {
     const old = document.getElementById('keybox');
     if (old) old.remove();
@@ -365,9 +451,9 @@ const keys = {
     inp.onkeydown = e => {
       if (e.key !== 'Enter') return;
       keys[name] = inp.value.trim();
-      localStorage.setItem(name, keys[name]);
+      localStorage.setItem(name === 'gpt' ? 'key2' : 'key', keys[name]);
       inp.remove();
-      speak(keys[name] ? 'Ключ сохранён' : 'Ключ удалён');
+      speak(keys[name] ? 'Ключ ' + label + ' сохранён' : 'Ключ удалён');
     };
     $(btn).after(inp);
     inp.focus();
