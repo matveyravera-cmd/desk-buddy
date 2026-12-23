@@ -40,7 +40,7 @@ ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
 <div id="date"></div>
 <div id="timer"></div>
 <button id="mic">Включить голос</button>
-<div id="say">Скажите: «Пиксель, таймер 5 минут» или «Пиксель, играем»</div>
+<div id="say">Скажите: «Пиксель, играем» или «Пиксель, таймер 5 минут»</div>
 <button id="ai">Ключ Claude</button>
 <button id="ai2">Ключ GPT</button>
 <form id="f"><input id="t" placeholder="Или напишите команду"></form>
@@ -70,89 +70,181 @@ function emo(e,ms=4000){
 
 const words={happy:/улыб|радуй|молодец/,sad:/груст/,angry:/злись|злой/,wow:/удиви/,sleep:/спи|усни/,love:/люблю|любовь/};
 
-function hear(t){
-  const m=t.match(/пиксел[ьяю]?[\s,.!?]*(.*)/i);
-  if(!m)return;
-  if(m[1].trim())run(m[1]);
-  else{emo('wow',1500);speak('Да?')}
-}
-
+// Более надёжный голос для iOS
 function speak(s){
   $('say').textContent=s;
-  if(window.speechSynthesis){
-    const u=new SpeechSynthesisUtterance(s);
-    u.lang='ru-RU';
+  if(!window.speechSynthesis)return;
+
+  // Останавливаем предыдущую речь
+  speechSynthesis.cancel();
+
+  const u = new SpeechSynthesisUtterance(s);
+  u.lang = 'ru-RU';
+  u.rate = 1.0;
+  u.pitch = 1.1;
+
+  // Пытаемся выбрать русский голос
+  const voices = speechSynthesis.getVoices();
+  const ru = voices.find(v => v.lang.startsWith('ru'));
+  if(ru) u.voice = ru;
+
+  // На iOS иногда нужно подождать загрузки голосов
+  if(voices.length === 0){
+    speechSynthesis.onvoiceschanged = () => {
+      const voices2 = speechSynthesis.getVoices();
+      const ru2 = voices2.find(v => v.lang.startsWith('ru'));
+      if(ru2) u.voice = ru2;
+      speechSynthesis.speak(u);
+    };
+  } else {
     speechSynthesis.speak(u);
   }
 }
 
+// Загружаем голоса заранее
+if(window.speechSynthesis){
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
+function hear(t){
+  console.log('Услышал:', t);
+  const lower = t.toLowerCase();
+
+  // Более мягкое распознавание имени
+  if(!/пиксел|pixel|пикс/.test(lower)) return;
+
+  // Убираем имя из команды
+  let cmd = lower.replace(/пиксел[ьяю]?\s*/i,'').replace(/pixel\s*/i,'').trim();
+
+  if(!cmd){
+    emo('wow',1500);
+    speak('Да?');
+    return;
+  }
+  run(cmd);
+}
+
 function run(text){
-  const c=text.toLowerCase().trim();
+  const c = text.toLowerCase().trim();
   let m;
 
-  // Играем — красные злые глаза
-  if(/играем|играть|давай играть|поиграем|game/.test(c)){
+  // Играем
+  if(/играем|играть|давай играть|поиграем|game|поиграть/.test(c)){
     emo('play',9000);
     speak('Давай! Я готов играть');
     return;
   }
 
-  if(AI.test(c))return ask(text.trim());
-  const search=/^(найди|поищи|загугли)/.test(c);
-  if(search)return ask(text);
-  for(const k in words)if(words[k].test(c))return emo(k);
+  if(typeof AI !== 'undefined' && AI.test(c)) return ask(text.trim());
+
+  const search = /^(найди|поищи|загугли)/.test(c);
+  if(search) return ask(text);
+
+  for(const k in words) if(words[k].test(c)) return emo(k);
+
   if(c.includes('таймер')){
-    if(c.includes('стоп')||c.includes('отмен')){end=0;return speak('Таймер отменён')}
-    m=c.match(/(\d+)\s*(сек|мин|час)?/);
-    const n=m?+m[1]:1,u=m&&m[2]||'мин';
-    end=Date.now()+n*(u==='сек'?1:u==='час'?3600:60)*1000;
-    return speak('Таймер запущен: '+n+' '+u);
+    if(c.includes('стоп')||c.includes('отмен')){
+      end=0;
+      return speak('Таймер отменён');
+    }
+    m = c.match(/(\d+)\s*(сек|мин|час)?/);
+    const n = m ? +m[1] : 1;
+    const u = (m && m[2]) || 'мин';
+    end = Date.now() + n * (u==='сек' ? 1 : u==='час' ? 3600 : 60) * 1000;
+    return speak('Таймер запущен: ' + n + ' ' + u);
   }
-  if(m=c.match(/^(?:добавь|добавить|запиши)\s+(.+)/)){
-    tasks.push(m[1]);emo('happy');draw();return speak('Добавил: '+m[1]);
+
+  if(m = c.match(/(?:добавь|добавить|запиши)\s+(.+)/)){
+    tasks.push(m[1]);
+    emo('happy');
+    draw();
+    return speak('Добавил: ' + m[1]);
   }
-  if(c.includes('очисти')){tasks=[];draw();return speak('Список пуст')}
-  if(c.includes('список')||c.includes('дела'))return speak(tasks.length?tasks.join(', '):'Список пуст');
-  if(c.includes('час')||c.includes('время'))return speak('Сейчас '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
-  ask(text);
+
+  if(c.includes('очисти')){
+    tasks=[];
+    draw();
+    return speak('Список пуст');
+  }
+
+  if(c.includes('список') || c.includes('дела')){
+    return speak(tasks.length ? tasks.join(', ') : 'Список пуст');
+  }
+
+  if(c.includes('час') || c.includes('время')){
+    return speak('Сейчас ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+  }
+
+  // Если ничего не понял — просто отвечаем
+  speak('Не понял команду');
 }
 
 setInterval(()=>{
-  const d=new Date();
-  $('clock').textContent=d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-  $('date').textContent=d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('date').textContent = d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
   if(!end){$('timer').textContent='';return}
-  const s=Math.ceil((end-d)/1000);
-  if(s<=0){end=0;emo('wow',6000);speak('Время вышло')}
-  else $('timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const s = Math.ceil((end - d)/1000);
+  if(s <= 0){
+    end = 0;
+    emo('wow',6000);
+    speak('Время вышло');
+  } else {
+    $('timer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+  }
 },250);
 
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec;
 if(SR){
-  rec=new SR();
-  rec.lang='ru-RU';
-  rec.continuous=true;
-  rec.onresult=e=>{if(!speechSynthesis.speaking)hear(e.results[e.results.length-1][0].transcript)};
-  rec.onerror=e=>{
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-      listening=false;
-      $('mic').textContent='Включить голос';
-      $('say').textContent='Нет доступа к микрофону. Разрешите его в настройках браузера.';
+  rec = new SR();
+  rec.lang = 'ru-RU';
+  rec.continuous = true;
+  rec.interimResults = false;
+
+  rec.onresult = e => {
+    const t = e.results[e.results.length-1][0].transcript;
+    if(!speechSynthesis.speaking) hear(t);
+  };
+
+  rec.onerror = e => {
+    if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+      listening = false;
+      $('mic').textContent = 'Включить голос';
+      $('say').textContent = 'Нет доступа к микрофону. Разрешите его в настройках браузера.';
     }
   };
-  rec.onend=()=>{if(listening)setTimeout(()=>{try{rec.start()}catch(e){}},500)};
+
+  rec.onend = () => {
+    if(listening) setTimeout(()=>{try{rec.start()}catch(e){}}, 400);
+  };
 }
 
-$('mic').onclick=()=>{
-  if(!rec){$('say').textContent='Этот браузер не распознаёт речь. Откройте в Chrome.';return}
-  listening=!listening;
-  $('mic').textContent=listening?'Выключить голос':'Включить голос';
-  try{listening?rec.start():rec.stop()}catch(e){}
-  if(listening&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
+$('mic').onclick = () => {
+  if(!rec){
+    $('say').textContent = 'Этот браузер не распознаёт речь. Откройте в Safari или Chrome.';
+    return;
+  }
+  listening = !listening;
+  $('mic').textContent = listening ? 'Выключить голос' : 'Включить голос';
+  try{
+    if(listening){
+      rec.start();
+      // Первый раз «разблокируем» голос касанием
+      speak('Слушаю');
+    } else {
+      rec.stop();
+    }
+  }catch(e){}
+  if(listening && navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{});
 };
 
-$('f').onsubmit=e=>{e.preventDefault();if($('t').value)run($('t').value);$('t').value=''};
+$('f').onsubmit = e => {
+  e.preventDefault();
+  if($('t').value) run($('t').value);
+  $('t').value = '';
+};
 draw();
 
 let tx=0,ty=0,x=0,y=0,vx=0,vy=0;
@@ -188,66 +280,65 @@ addEventListener('pointermove',e=>{
 });
 
 setInterval(()=>{
-  $('eyes').className=window.speechSynthesis&&speechSynthesis.speaking?'talk':listening?'on':'';
+  $('eyes').className = (window.speechSynthesis && speechSynthesis.speaking) ? 'talk' : listening ? 'on' : '';
 },150);
 
-$('eyes').onclick=()=>emo('happy',2000);
+$('eyes').onclick = () => emo('happy',2000);
 
-const AI=/^спроси\s+(?:у\s+)?(gpt|гпт|джипити|чат\s?гпт|chatgpt|claude|клода|клод)[\s,:.]*/i;
-const load=n=>{try{return localStorage.getItem(n)||''}catch(e){return ''}};
-const keys={key:load('key'),key2:load('key2')};
+const AI = /^спроси\s+(?:у\s+)?(gpt|гпт|джипити|чат\s?гпт|chatgpt|claude|клода|клод)[\s,:.]*/i;
+const load = n => {try{return localStorage.getItem(n)||''}catch(e){return ''}};
+const keys = {key:load('key'), key2:load('key2')};
 
 for(const [btn,n,label] of [['ai','key','Claude'],['ai2','key2','GPT']]){
-  $(btn).onclick=()=>{
-    if($('keybox'))$('keybox').remove();
-    const i=document.createElement('input');
-    i.id='keybox';
-    i.type='password';
-    i.placeholder='Ключ '+label+', затем Enter';
-    i.onkeydown=e=>{
-      if(e.key!=='Enter')return;
-      keys[n]=i.value.trim();
-      try{localStorage.setItem(n,keys[n])}catch(x){}
+  $(btn).onclick = () => {
+    if($('keybox')) $('keybox').remove();
+    const i = document.createElement('input');
+    i.id = 'keybox';
+    i.type = 'password';
+    i.placeholder = 'Ключ ' + label + ', затем Enter';
+    i.onkeydown = e => {
+      if(e.key !== 'Enter') return;
+      keys[n] = i.value.trim();
+      try{localStorage.setItem(n, keys[n])}catch(x){}
       i.remove();
-      speak(keys[n]?'Ключ сохранён':'Ключ удалён');
+      speak(keys[n] ? 'Ключ сохранён' : 'Ключ удалён');
     };
     $(btn).after(i);
     i.focus();
   };
 }
 
-const chat=[];
-const SYSTEM='Тебя зовут Пиксель, ты настольный помощник. Характер: добрый и спокойный, весёлый, подбадриваешь, иногда по-доброму и без обид подкалываешь, объясняешь умно и по делу, как наставник. Если человеку плохо, не шути и не подкалывай. Отвечай по-русски, коротко, простым текстом без разметки: ответ читается вслух.';
+const chat = [];
+const SYSTEM = 'Тебя зовут Пиксель, ты настольный помощник. Характер: добрый и спокойный, весёлый, подбадриваешь, иногда по-доброму и без обид подкалываешь, объясняешь умно и по делу, как наставник. Если человеку плохо, не шути и не подкалывай. Отвечай по-русски, коротко, простым текстом без разметки: ответ читается вслух.';
 
 async function post(url,headers,body){
-  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
-  if(!r.ok)throw new Error(r.status);
+  const r = await fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(r.status);
   return r.json();
 }
 
 async function ask(q){
-  const m=q.match(AI),gpt=!!m&&!/claude|клод/i.test(m[1]);
-  if(m)q=q.slice(m[0].length).trim();
-  if(!q)return speak('Что спросить?');
-  const key=gpt?keys.key2:keys.key;
-  if(!key)return speak('Сначала добавьте ключ '+(gpt?'GPT':'Claude'));
-  const web=/^(найди|поищи|загугли)/i.test(q);
-  const messages=[...chat,{role:'user',content:q}];
-  $('say').textContent='Думаю…';
+  const m = q.match(AI), gpt = !!m && !/claude|клод/i.test(m[1]);
+  if(m) q = q.slice(m[0].length).trim();
+  if(!q) return speak('Что спросить?');
+  const key = gpt ? keys.key2 : keys.key;
+  if(!key) return speak('Сначала добавьте ключ ' + (gpt ? 'GPT' : 'Claude'));
+  const messages = [...chat, {role:'user', content:q}];
+  $('say').textContent = 'Думаю…';
   try{
     let a;
     if(gpt){
-      const d=await post('https://api.openai.com/v1/responses',{authorization:'Bearer '+key},
-        {model:'gpt-4o-mini',instructions:SYSTEM,input:messages,max_output_tokens:1000});
-      a=d.output?.filter(o=>o.type==='message').flatMap(o=>o.content).filter(x=>x.type==='output_text').map(x=>x.text).join('')||'';
+      const d = await post('https://api.openai.com/v1/chat/completions', {authorization:'Bearer '+key},
+        {model:'gpt-4o-mini', messages:[{role:'system',content:SYSTEM},...messages], max_tokens:800});
+      a = d.choices?.[0]?.message?.content || '';
     }else{
-      const d=await post('https://api.anthropic.com/v1/messages',{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        {model:'claude-3-5-haiku-20241022',max_tokens:1000,system:SYSTEM,messages});
-      a=d.content?.filter(x=>x.type==='text').map(x=>x.text).join('')||'';
+      const d = await post('https://api.anthropic.com/v1/messages', {'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        {model:'claude-3-5-haiku-20241022', max_tokens:800, system:SYSTEM, messages});
+      a = d.content?.filter(x=>x.type==='text').map(x=>x.text).join('') || '';
     }
-    if(!a)throw new Error('empty');
+    if(!a) throw new Error('empty');
     chat.push({role:'user',content:q},{role:'assistant',content:a});
-    if(chat.length>10)chat.splice(0,chat.length-10);
+    if(chat.length > 10) chat.splice(0, chat.length-10);
     emo('happy',2000);
     speak(a);
   }catch(e){
