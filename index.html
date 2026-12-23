@@ -26,8 +26,10 @@ ul{list-style:none;padding:0;margin:0}li{padding:4px;cursor:pointer}
 #eyes[data-e=wow] i{border-radius:50%;width:17vmin!important;height:19vmin!important}
 #eyes[data-e=sleep] i{height:3vmin!important}
 #eyes[data-e=love] i{background:#ff4f9a;box-shadow:0 0 3vmin #ff4f9a;clip-path:polygon(50% 100%,0 45%,0 20%,25% 0,50% 20%,75% 0,100% 20%,100% 45%);width:18vmin!important}
-#eyes[data-e=play] i{background:#00e676;box-shadow:0 0 4vmin #00e676aa;border-radius:40%;height:14vmin!important;width:14vmin!important;animation:playPulse 0.8s infinite alternate}
-@keyframes playPulse{from{transform:scale(1)}to{transform:scale(1.15)}}
+#eyes[data-e=play] i{background:#ff1744;box-shadow:0 0 5vmin #ff1744cc;border-radius:40% 40% 20% 20%;height:15vmin!important;width:13vmin!important;animation:angryPulse 0.6s infinite alternate}
+#eyes[data-e=play] i:first-child{rotate:-18deg}
+#eyes[data-e=play] i:last-child{rotate:18deg}
+@keyframes angryPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
 #eyes:not([data-e=wow]):not([data-e=love]):not([data-e=play]) i{width:11vmin;border-radius:45%/32%}
 #eyes:not([data-e]) i,#eyes[data-e=""] i{height:17vmin;box-shadow:none}
 </style>
@@ -88,9 +90,9 @@ function run(text){
   const c=text.toLowerCase().trim();
   let m;
 
-  // Играем
+  // Играем — красные злые глаза
   if(/играем|играть|давай играть|поиграем|game/.test(c)){
-    emo('play',8000);
+    emo('play',9000);
     speak('Давай! Я готов играть');
     return;
   }
